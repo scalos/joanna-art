@@ -1,12 +1,12 @@
 # Joanna's print portfolio
 
 A lightweight gallery site, hosted free on GitHub Pages. Joanna never touches GitHub.
-Her prints and settings live in a shared Dropbox (or Google Drive) folder, and a
-scheduled GitHub Action rebuilds the site from that folder every 2 hours.
+Her prints and settings live in a shared Google Drive folder, and a scheduled
+GitHub Action rebuilds the site from that folder every 2 hours.
 
 ```
- Joanna's shared folder  ──(every 2h)──▶  build.py  ──▶  GitHub Pages
-  photos + settings.txt                   resize, caption,
+ Shared Google Drive     ──(every 2h)──▶  build.py  ──▶  GitHub Pages
+  photos + settings doc                   resize, caption,
                                           generate HTML
 ```
 
@@ -17,30 +17,45 @@ See [`HOW-TO-ADD-PRINTS.txt`](HOW-TO-ADD-PRINTS.txt). In short:
 - **Add a print:** drop a photo in the folder, named `Title - details.jpg`.
 - **Group prints:** use sub-folders. Each one becomes a filter button.
 - **Hide a print:** move it into a folder starting with `_` (e.g. `_drafts`).
-- **Change name, bio, contact details or colours:** edit `settings.txt`.
+- **Change name, bio, contact details or colours:** edit the `settings` Google Doc.
 
 ## One-time setup
 
-1. **Make this repository public.** Go to *Settings → General → Danger Zone →
-   Change visibility*. Free GitHub accounts can only use Pages on public repositories.
-2. **Turn on Pages.** Go to *Settings → Pages → Build and deployment → Source*
-   and choose **GitHub Actions**.
-3. **Create the shared folder.**
-   - Make a Dropbox folder (e.g. `Website`) and share it with Joanna so she can
-     edit it.
-   - Copy `example-content/settings.txt` and `HOW-TO-ADD-PRINTS.txt` into it.
-   - Create a view-only link: *Share → Copy link*, with "Anyone with the link can view".
-   - Google Drive also works: share the folder as "Anyone with the link → Viewer".
-     Drive can only fetch about 50 files per folder, so Dropbox is the better choice
-     for a growing portfolio.
-4. **Give the link to the site.** Go to *Settings → Secrets and variables →
-   Actions → New repository secret*, name it `CONTENT_URL`, and paste the link.
-   It's a secret so the folder link isn't visible in this public repository.
+1. **Make this repository public** and set *Settings → Pages → Source* to
+   **GitHub Actions**. (Done.)
+2. **Create the shared Google Drive folder.**
+   - Make a folder (e.g. `Website`) and share it with Joanna as an **Editor**.
+   - Set *General access* to **Anyone with the link → Viewer**, then copy the link.
+   - Create a Google Doc in the folder named **`settings`** and paste in the
+     contents of [`example-content/settings.txt`](example-content/settings.txt).
+   - Upload [`HOW-TO-ADD-PRINTS.txt`](HOW-TO-ADD-PRINTS.txt) for Joanna's reference.
+3. **Create a Google API key.** It's free and you only do this once. It lets the
+   site read the folder.
+   1. Go to <https://console.cloud.google.com/>, sign in, and create a project
+      (e.g. "joanna-art").
+   2. Go to *APIs & Services → Library*, search for **Google Drive API**, and click
+      **Enable**.
+   3. Go to *APIs & Services → Credentials → Create credentials → API key*.
+   4. Edit the key. Under *API restrictions* choose **Restrict key → Google Drive
+      API**, then save. The key can only read files that are already public-by-link.
+4. **Give both to the site.** Go to *Settings → Secrets and variables → Actions →
+   New repository secret* and add two secrets:
+   - `CONTENT_URL`: the folder link
+   - `GOOGLE_API_KEY`: the key
+
+   Secrets keep the folder link and key hidden even though this repository is public.
 5. **Run it.** Go to *Actions → Build and publish site → Run workflow*. The site
-   appears at `https://<username>.github.io/joanna-art/`.
+   appears at `https://scalos.github.io/joanna-art/`.
 
 Until `CONTENT_URL` is set, the site shows the placeholder prints in
-`example-content/`.
+`example-content/`. A shared Dropbox folder link also works as `CONTENT_URL`,
+and it needs no API key.
+
+### If a build fails
+
+Open the failed run under *Actions*. The "Build site" step says what's wrong in
+plain words. Usually the folder isn't shared as "Anyone with the link", or the
+Drive API isn't enabled for the key.
 
 ### Update now instead of waiting
 
@@ -60,15 +75,15 @@ GitHub mobile app.
 ```sh
 pip install -r requirements.txt
 python build.py                                # builds from example-content/
-python build.py --content ~/Dropbox/Website    # or from any local folder
+python build.py --content ~/Pictures/Website    # or from any local folder
 python -m http.server -d _site                 # preview at http://localhost:8000
 ```
 
 | File | What it does |
 | --- | --- |
-| `build.py` | Downloads the folder, resizes images (2000px full, 900px thumbnails), reads captions and settings, and writes `_site/` |
+| `build.py` | Downloads the Drive folder, resizes images (2000px full, 900px thumbnails), reads captions and settings, and writes `_site/` |
 | `template.html` | Page layout |
-| `assets/style.css` | Styling. Colours and font come from `settings.txt` |
+| `assets/style.css` | Styling. Colours and font come from the settings doc |
 | `assets/gallery.js` | Filter buttons and the full-screen viewer (keyboard and swipe) |
 | `.github/workflows/site.yml` | Schedule, build and deploy |
 

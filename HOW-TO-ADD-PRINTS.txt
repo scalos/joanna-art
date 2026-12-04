@@ -1,13 +1,14 @@
 HOW TO UPDATE YOUR WEBSITE
 ==========================
 
-Everything happens in this shared folder. The website checks it every
+Everything happens in this shared Google Drive folder. The website checks it every
 2 hours and updates itself. There's nothing else to log in to.
 
 
 ADD A PRINT
 -----------
-Drop a photo of the print into this folder (from your phone or computer).
+Upload a photo of the print into this folder (from the Google Drive app on
+your phone, or by dragging it in on your computer).
 
 The file name becomes the caption, so rename the photo like this:
 
@@ -17,7 +18,9 @@ The file name becomes the caption, so rename the photo like this:
   * After it are the details: technique, size, year, edition, etc.
   * A photo still called "IMG_1234" just shows up with no caption.
 
-The newest photos appear first.
+To rename in Google Drive, tap the three dots next to the file, then Rename.
+
+The most recently added photos appear first.
 Phone photos are fine as they are. The site shrinks them automatically.
 
 
@@ -36,12 +39,13 @@ and move the photo into it. Anything in there stays off the website.
 
 REMOVE A PRINT
 --------------
-Delete it (or move it into "_drafts").
+Remove it from the folder (or move it into "_drafts").
 
 
 CHANGE YOUR NAME, BIO, CONTACT DETAILS OR COLOURS
 -------------------------------------------------
-Open settings.txt and edit the text after each colon. Colours are
+Open the "settings" document and edit the text after each colon.
+Keep each label (like "Name:") at the start of its own line. Colours are
 written like #b2412e. You can find codes for any colour by searching
 "colour picker" online. Your bio goes after "About:" at the bottom.
 Leave a blank line between paragraphs.

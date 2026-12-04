@@ -36,6 +36,7 @@ jobs:
       - name: Build site
         env:
           CONTENT_URL: ${{ secrets.CONTENT_URL }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           SITE_URL: ${{ vars.SITE_URL || steps.pages.outputs.base_url }}
         run: python build.py
 

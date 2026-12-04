@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Build the portfolio site.
 
-Content comes from a shared folder (Dropbox or Google Drive link in the
-CONTENT_URL environment variable), or from a local folder given with
+Content comes from a shared folder: a Google Drive link in CONTENT_URL
+(plus GOOGLE_API_KEY), or a Dropbox link, or from a local folder given with
 --content. The finished site is written to _site/.
 
 Folder layout (all optional except the images):
 
-    settings.txt                      name, tagline, colours, about text...
+    settings (Google Doc) or settings.txt   name, tagline, colours, about...
     Morning Light - linocut.jpg       loose images go in the main gallery
     Linocuts/                         sub-folders become filter tabs
         Heron - reduction linocut, 2026.jpg
@@ -60,11 +60,86 @@ DEFAULT_SETTINGS = {
 # --------------------------------------------------------------------------
 
 def fetch_content(url: str, dest: Path) -> Path:
+    if "drive.google.com" in url:
+        key = os.environ.get("GOOGLE_API_KEY", "").strip()
+        if not key:
+            sys.exit("GOOGLE_API_KEY is not set (see README: 'Google API key').")
+        return fetch_google_drive(url, key, dest)
     if "dropbox.com" in url:
         return fetch_dropbox(url, dest)
-    if "drive.google.com" in url:
-        return fetch_google_drive(url, dest)
-    sys.exit(f"CONTENT_URL must be a Dropbox or Google Drive folder link, got: {url[:40]}...")
+    sys.exit(f"CONTENT_URL must be a Google Drive or Dropbox folder link, got: {url[:40]}...")
+
+
+DRIVE_API = "https://www.googleapis.com/drive/v3/files"
+FOLDER_MIME = "application/vnd.google-apps.folder"
+DOC_MIME = "application/vnd.google-apps.document"
+
+
+def drive_folder_id(url: str) -> str:
+    m = re.search(r"/folders/([\w-]+)", url) or re.search(r"[?&]id=([\w-]+)", url)
+    if not m:
+        sys.exit("CONTENT_URL doesn't look like a Google Drive folder link "
+                 "(expected https://drive.google.com/drive/folders/...).")
+    return m.group(1)
+
+
+def fetch_google_drive(url: str, key: str, dest: Path) -> Path:
+    """Download a folder shared as 'Anyone with the link', using the Drive API."""
+    import requests
+
+    session = requests.Session()
+
+    def get(endpoint: str, **params):
+        resp = session.get(endpoint, params={"key": key, "supportsAllDrives": "true", **params}, timeout=120)
+        if resp.status_code == 404:
+            sys.exit("Google Drive says the folder doesn't exist or isn't shared. Set its "
+                     "sharing to 'Anyone with the link' (Viewer).")
+        if resp.status_code in (400, 403):
+            sys.exit(f"Google Drive refused the request ({resp.status_code}): {resp.text[:300]}")
+        resp.raise_for_status()
+        return resp
+
+    def walk(folder_id: str, target: Path, depth: int = 0) -> None:
+        target.mkdir(parents=True, exist_ok=True)
+        page_token = None
+        while True:
+            params = {
+                "q": f"'{folder_id}' in parents and trashed = false",
+                "fields": "nextPageToken, files(id, name, mimeType, createdTime)",
+                "pageSize": "1000",
+                "includeItemsFromAllDrives": "true",
+            }
+            if page_token:
+                params["pageToken"] = page_token
+            listing = get(DRIVE_API, **params).json()
+            for f in listing.get("files", []):
+                name = f["name"].replace("/", "-").strip()
+                if not name or name in (".", ".."):
+                    continue
+                if f["mimeType"] == FOLDER_MIME:
+                    if depth < 3:
+                        walk(f["id"], target / name, depth + 1)
+                    continue
+                if f["mimeType"] == DOC_MIME:
+                    # A Google Doc called "settings" works just like settings.txt.
+                    if Path(name).stem.lower() != "settings" or depth:
+                        continue
+                    out = target / "settings.txt"
+                    out.write_bytes(get(f"{DRIVE_API}/{f['id']}/export", mimeType="text/plain").content)
+                elif Path(name).suffix.lower() in IMAGE_EXT or name.lower() == "settings.txt":
+                    out = target / name
+                    out.write_bytes(get(f"{DRIVE_API}/{f['id']}", alt="media").content)
+                else:
+                    continue
+                # Order prints by when they were added to Drive (newest first).
+                ts = datetime.fromisoformat(f["createdTime"].replace("Z", "+00:00")).timestamp()
+                os.utime(out, (ts, ts))
+            page_token = listing.get("nextPageToken")
+            if not page_token:
+                return
+
+    walk(drive_folder_id(url), dest)
+    return dest
 
 
 def fetch_dropbox(url: str, dest: Path) -> Path:
@@ -90,13 +165,6 @@ def fetch_dropbox(url: str, dest: Path) -> Path:
             # Keep Dropbox's modified time so "newest first" ordering works.
             ts = datetime(*info.date_time).timestamp()
             os.utime(target, (ts, ts))
-    return dest
-
-
-def fetch_google_drive(url: str, dest: Path) -> Path:
-    import gdown
-
-    gdown.download_folder(url=url, output=str(dest), quiet=True, use_cookies=False)
     return dest
 
 
