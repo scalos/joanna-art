@@ -1,0 +1,109 @@
+/* Colours and font come from settings.txt (see the <style> tag in index.html). */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1.55;
+}
+a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+
+.masthead {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: clamp(40px, 8vw, 96px) clamp(18px, 4vw, 48px) clamp(24px, 4vw, 48px);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 4px 24px;
+}
+.masthead h1 {
+  margin: 0;
+  font-size: clamp(2.4rem, 7vw, 4.6rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.tagline {
+  grid-column: 1;
+  margin: 10px 0 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.links { grid-row: 1 / span 2; grid-column: 2; font-size: 0.95rem; }
+
+main { max-width: 1400px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 48px); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 28px; }
+.filters button {
+  font: inherit; font-size: 0.9rem;
+  color: var(--ink); background: transparent;
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 999px; padding: 5px 16px; cursor: pointer;
+}
+.filters button:hover { border-color: var(--ink); }
+.filters button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+/* Rows of prints that keep each image's own proportions, read left to right. */
+.gallery { display: flex; flex-wrap: wrap; gap: clamp(20px, 3vw, 40px) clamp(16px, 2.5vw, 32px); }
+.gallery::after { content: ""; flex-grow: 1000000; }
+.print { margin: 0; flex: calc(var(--r) * 100) 1 calc(var(--r) * 260px); min-width: 0; }
+.print[hidden] { display: none; }
+.print a { display: block; }
+.print img {
+  display: block; width: 100%; height: auto;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 6px 18px rgba(0,0,0,.06);
+  transition: transform .25s ease, box-shadow .25s ease;
+}
+.print a:hover img, .print a:focus-visible img { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(0,0,0,.08), 0 12px 28px rgba(0,0,0,.12); }
+figcaption { margin-top: 10px; font-size: 0.9rem; line-height: 1.4; }
+figcaption .t { display: block; font-style: italic; }
+figcaption .d { display: block; font-size: 0.82rem; opacity: 0.7; }
+.empty { opacity: .6; font-style: italic; }
+
+.about {
+  max-width: 680px;
+  margin: clamp(64px, 10vw, 120px) 0 0;
+  padding-top: 32px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.about h2 { font-weight: 400; font-size: 0.82rem; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); margin: 0 0 16px; }
+.contact { margin-top: 24px; }
+
+footer { max-width: 1400px; margin: 0 auto; padding: 64px clamp(18px, 4vw, 48px) 40px; font-size: 0.78rem; opacity: .55; }
+
+/* Lightbox */
+.lightbox {
+  width: 100vw; height: 100vh; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+.lightbox[open] { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; }
+.lightbox::backdrop { background: transparent; }
+.lightbox figure { margin: 0; grid-column: 2; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 0 24px; min-width: 0; }
+.lightbox img { width: auto; height: auto; max-width: 100%; max-height: calc(100vh - 140px); object-fit: contain; box-shadow: 0 10px 40px rgba(0,0,0,.15); }
+.lightbox figcaption { text-align: center; }
+.lightbox button { font: inherit; background: none; border: 0; color: inherit; cursor: pointer; font-size: 2.6rem; line-height: 1; padding: 12px; opacity: .6; }
+.lightbox button:hover { opacity: 1; color: var(--accent); }
+.lightbox .close { position: absolute; top: 8px; right: 12px; font-size: 2.2rem; }
+.lightbox .prev { grid-column: 1; }
+.lightbox .next { grid-column: 3; }
+
+@media (max-width: 600px) {
+  .masthead { grid-template-columns: 1fr; }
+  .links { grid-row: auto; grid-column: 1; margin-top: 8px; }
+  .print { flex-basis: 100%; }
+  .lightbox[open] { grid-template-columns: 0 1fr 0; }
+  .lightbox .prev, .lightbox .next { display: none; }
+  .lightbox figure { padding: 56px 12px 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .print img { transition: none; } }

@@ -1,0 +1,54 @@
+HOW TO UPDATE YOUR WEBSITE
+==========================
+
+Everything happens in this shared folder. The website checks it every
+2 hours and updates itself. There's nothing else to log in to.
+
+
+ADD A PRINT
+-----------
+Drop a photo of the print into this folder (from your phone or computer).
+
+The file name becomes the caption, so rename the photo like this:
+
+    Heron - reduction linocut, 30 x 40 cm.jpg
+
+  * Before the " - " is the title (shown in italics).
+  * After it are the details: technique, size, year, edition, etc.
+  * A photo still called "IMG_1234" just shows up with no caption.
+
+The newest photos appear first.
+Phone photos are fine as they are. The site shrinks them automatically.
+
+
+GROUP PRINTS
+------------
+Make folders like "Linocuts", "Etchings", or "Botanical series". Each folder
+gets its own button at the top of the gallery. Prints left loose in this
+main folder appear under "All".
+
+
+HIDE SOMETHING WITHOUT DELETING IT
+----------------------------------
+Make a folder whose name starts with an underscore, e.g. "_drafts",
+and move the photo into it. Anything in there stays off the website.
+
+
+REMOVE A PRINT
+--------------
+Delete it (or move it into "_drafts").
+
+
+CHANGE YOUR NAME, BIO, CONTACT DETAILS OR COLOURS
+-------------------------------------------------
+Open settings.txt and edit the text after each colon. Colours are
+written like #b2412e. You can find codes for any colour by searching
+"colour picker" online. Your bio goes after "About:" at the bottom.
+Leave a blank line between paragraphs.
+
+Font can be "serif" (classic) or "sans" (modern).
+
+
+DON'T WANT TO WAIT 2 HOURS?
+---------------------------
+Ask your partner to press the "update now" button. :)

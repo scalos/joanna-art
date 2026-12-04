@@ -1,0 +1,4 @@
+Pillow>=11
+pillow-heif>=0.18
+requests>=2.31
+gdown>=5.2

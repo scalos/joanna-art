@@ -1,0 +1,13 @@
+Name: Joanna
+Tagline: Printmaker
+Email: hello@example.com
+Instagram: @example
+Background colour: #f5f1e8
+Text colour: #1d1b19
+Accent colour: #b2412e
+Font: serif
+
+About:
+These are placeholder prints. Once the shared folder is connected, Joanna's own work and words will appear here.
+
+Write a few sentences about your practice, your process, or where you're based. Leave a blank line to start a new paragraph.
