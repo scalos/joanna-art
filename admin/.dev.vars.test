@@ -1,0 +1,3 @@
+# Fake credentials for the local test setup only (tests/run.js). Not real secrets.
+ADMIN_PASSWORD=test password 123
+CONTENT_TOKEN=test-token

@@ -41,3 +41,56 @@ id = "AUTH_KV_ID"
 
 # Secrets (set by the deploy workflow from GitHub secrets, never stored here):
 #   ADMIN_PASSWORD, CONTENT_TOKEN
+
+# ---------------------------------------------------------------------------
+# Staging: a separate admin for trying out changes from a pull request.
+# Deployed by .github/workflows/preview.yml as "joanna-art-admin-staging".
+# It saves to the "staging" branch, never to main, and has its own password
+# storage, so nothing done here touches the real site or the real login.
+# SITE_URL is set by the workflow to the staging site's address.
+# ---------------------------------------------------------------------------
+[env.staging]
+name = "joanna-art-admin-staging"
+
+[env.staging.vars]
+GITHUB_REPO = "scalos/joanna-art"
+GITHUB_BRANCH = "staging"
+SITE_URL = ""
+
+[[env.staging.ratelimits]]
+name = "LOGIN_LIMITER"
+namespace_id = "1002"
+simple = { limit = 5, period = 60 }
+
+[[env.staging.kv_namespaces]]
+binding = "AUTH"
+id = "STAGING_AUTH_KV_ID"
+
+# ---------------------------------------------------------------------------
+# Test: only used locally and in CI by tests/run.js (never deployed). Talks to a
+# fake GitHub on port 9911, and has email reset switched on so it can be tested.
+# Its fake password and token are in .dev.vars.test.
+# ---------------------------------------------------------------------------
+[env.test]
+name = "joanna-art-admin-test"
+
+[env.test.vars]
+GITHUB_REPO = "scalos/joanna-art"
+GITHUB_BRANCH = "main"
+GITHUB_API = "http://127.0.0.1:9911"
+SITE_URL = "http://127.0.0.1:9912"
+RESET_EMAILS = "joanna@example.com, partner@example.com"
+RESET_FROM = "admin@example.com"
+
+[[env.test.ratelimits]]
+name = "LOGIN_LIMITER"
+namespace_id = "1003"
+simple = { limit = 1000, period = 60 }
+
+[[env.test.kv_namespaces]]
+binding = "AUTH"
+id = "test-auth"
+
+[[env.test.send_email]]
+name = "EMAIL"
+allowed_destination_addresses = ["joanna@example.com", "partner@example.com"]

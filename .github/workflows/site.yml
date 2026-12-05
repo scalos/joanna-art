@@ -1,9 +1,13 @@
 name: Build and publish site
 
+# main: build and publish the real site on GitHub Pages.
+# staging: rebuild the staging copy after publishing from the staging admin
+#          (see preview.yml), using the code of the PR being tried out.
+
 on:
   push:
-    branches: [main]
-    paths-ignore: ["admin/**", ".github/workflows/admin.yml", "README.md"]
+    branches: [main, staging]
+    paths-ignore: ["admin/**", "tests/**", ".github/workflows/admin.yml", ".github/workflows/test.yml", ".github/workflows/preview.yml", "README.md"]
   workflow_dispatch:
 
 permissions:
@@ -12,11 +16,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: ${{ github.ref_name == 'staging' && 'staging' || 'pages' }}
   cancel-in-progress: false
 
 jobs:
   build:
+    if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -49,3 +54,38 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  staging:
+    if: github.ref_name == 'staging'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 50
+
+      - name: Use the code of the PR being tried out
+        run: |
+          code=$(git log -1 --format=%B --grep='^Preview-Code: ' | sed -n 's/^Preview-Code: //p')
+          pr=$(git log -1 --format=%B --grep='^Preview-PR: ' | sed -n 's/^Preview-PR: //p')
+          [ -n "$code" ] || { echo "::error::No Preview-Code line found on the staging branch."; exit 1; }
+          git fetch --quiet origin "$code" || git fetch --quiet origin "refs/pull/$pr/merge"
+          cp -r content "$RUNNER_TEMP/content"
+          git checkout --quiet FETCH_HEAD
+          rm -rf content && cp -r "$RUNNER_TEMP/content" content
+          echo "Building staging with the code from PR #$pr ($(git rev-parse --short HEAD))"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Deploy staging site
+        run: .github/scripts/deploy-staging-site.sh

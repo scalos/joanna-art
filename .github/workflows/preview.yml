@@ -1,0 +1,99 @@
+name: Preview
+
+# For each pull request: a staging copy of the public site built with the PR's
+# code and Joanna's current prints, and a staging admin running the PR's admin
+# code. The staging admin saves to the "staging" branch, never to main, and has
+# its own password storage. One shared staging setup: the most recently updated
+# PR wins.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write        # reset the staging branch
+  pull-requests: write   # post the preview links
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    # Secrets aren't available to pull requests from forks.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+      CONTENT_TOKEN: ${{ secrets.CONTENT_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      # The PR merged into the latest main: what main would look like after merging.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Start staging from the live content
+        run: |
+          .github/scripts/reset-staging.sh "$(git rev-parse HEAD)" "$PR"
+          git fetch --quiet origin main
+          git checkout origin/main -- content
+
+      - name: Deploy staging site
+        id: site
+        run: echo "url=$(.github/scripts/deploy-staging-site.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy staging admin
+        id: admin
+        working-directory: admin
+        run: |
+          id=$(../.github/scripts/kv-namespace.sh joanna-art-admin-staging-auth)
+          sed -i "s/\"STAGING_AUTH_KV_ID\"/\"$id\"/" wrangler.toml
+          npx --yes wrangler@4 deploy --env staging --var "SITE_URL:${{ steps.site.outputs.url }}" | tee "$RUNNER_TEMP/deploy.log"
+          node -e 'console.log(JSON.stringify({ADMIN_PASSWORD: process.env.ADMIN_PASSWORD, CONTENT_TOKEN: process.env.CONTENT_TOKEN}))' > "$RUNNER_TEMP/secrets.json"
+          npx --yes wrangler@4 secret bulk "$RUNNER_TEMP/secrets.json" --env staging
+          rm "$RUNNER_TEMP/secrets.json"
+          echo "url=$(grep -oE 'https://[^ ]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Post the preview links on the pull request
+        env:
+          SITE: ${{ steps.site.outputs.url }}
+          ADMIN: ${{ steps.admin.outputs.url }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          marker="<!-- staging-preview -->"
+          body=$(cat <<MSG
+          $marker
+          ### Try this change before merging
+
+          | | |
+          | --- | --- |
+          | **Public site** | $SITE |
+          | **Admin** | $ADMIN |
+
+          Built from \`${SHA:0:7}\` with Joanna's current prints. The staging admin starts with the
+          \`ADMIN_PASSWORD\` secret as its password and saves to the \`staging\` branch, so publishing
+          there never changes the real site. Each new push to this PR resets staging to the live
+          prints. The staging site rebuilds about a minute after publishing from the staging admin.
+          MSG
+          )
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" -q ".[] | select(.body | contains(\"$marker\")) | .id" | head -1)
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -f body="$body" >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" >/dev/null
+          fi
+          echo "### Staging: $SITE · $ADMIN" >> "$GITHUB_STEP_SUMMARY"
