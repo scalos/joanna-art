@@ -1,0 +1,11 @@
+{
+  "name": "joanna-art-tests",
+  "private": true,
+  "description": "End-to-end tests for the portfolio site and admin (see run.js)",
+  "scripts": {
+    "test": "node run.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
