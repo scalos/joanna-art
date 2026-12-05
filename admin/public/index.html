@@ -141,6 +141,13 @@
   .preview .pblock { display: flex; gap: 10px; margin-bottom: 18px; }
   .preview .pblock div { flex: 1; aspect-ratio: 3/4; opacity: .85; }
   .preview .pabout { font-size: .9rem; white-space: pre-line; max-height: 9em; overflow: hidden; }
+  .pabout-wrap { display: flex; gap: 14px; align-items: flex-start; }
+  #p-photo { width: 90px; height: auto; flex: none; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  .photo-pick { display: flex; gap: 14px; align-items: center; }
+  .photo-box { width: 110px; height: 130px; flex: none; border: 1px dashed var(--line); border-radius: 8px; background: var(--well); display: grid; place-items: center; overflow: hidden; color: var(--muted); font-size: .8rem; }
+  .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .photo-actions .btn { display: inline-block; margin: 0; font-size: .9rem; color: var(--ink); }
 
   /* Publish bar */
   .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 12px clamp(14px, 3vw, 32px); display: flex; align-items: center; gap: 12px; z-index: 6; box-shadow: 0 -4px 20px var(--shadow); }
@@ -255,7 +262,20 @@
             <div><label for="s-email">Email (optional)</label><input type="email" id="s-email" data-key="email" maxlength="200"></div>
             <div><label for="s-instagram">Instagram name (optional)</label><input type="text" id="s-instagram" data-key="instagram" maxlength="200" placeholder="@yourname"></div>
           </div>
+          <p class="small">Your about text, photo and contact details appear on a separate <strong>About</strong> page. Leave them all empty to hide that page.</p>
           <div><label for="s-about">About you (leave a blank line between paragraphs)</label><textarea id="s-about" data-key="about" maxlength="8000"></textarea></div>
+          <div>
+            <label>Photo for the About page (optional)</label>
+            <div class="photo-pick">
+              <div class="photo-box" id="photo-box"><span>No photo</span></div>
+              <div class="photo-actions">
+                <label class="btn" for="photo-input" id="photo-choose">Choose a photo</label>
+                <input type="file" id="photo-input" accept="image/*" hidden>
+                <button type="button" class="btn danger" id="photo-remove" hidden>Remove photo</button>
+                <span class="small" id="photo-status"></span>
+              </div>
+            </div>
+          </div>
           <div><label>Lettering</label><div class="fonts">
             <label><input type="radio" name="font" value="serif"> Classic</label>
             <label><input type="radio" name="font" value="sans"> Modern</label>
@@ -299,7 +319,7 @@
           <p class="pname" id="p-name"></p>
           <p class="ptag" id="p-tag"></p>
           <div class="pblock"><div></div><div></div><div></div></div>
-          <div class="pabout" id="p-about"></div>
+          <div class="pabout-wrap"><img id="p-photo" alt="" hidden><div class="pabout" id="p-about"></div></div>
         </div>
         </div>
       </div>
@@ -357,12 +377,12 @@ async function api(path, options = {}) {
 
 // Website theme defaults (match build.py), for sites saved before themes existed.
 const THEME_DEFAULTS = { theme: "light", dark_background: "#161514", dark_text: "#ebe5da", dark_accent: "#e07a5f" };
+const SETTING_KEYS = ["name", "tagline", "email", "instagram", "background", "text", "accent", "font", "about", "about_photo"];
 
 // Keep only known fields in a fixed shape, so comparing drafts is reliable.
 function normalise(s) {
   const st = s.settings || {};
-  const keys = ["name", "tagline", "email", "instagram", "background", "text", "accent", "font", "about"];
-  const settings = Object.fromEntries(keys.map((k) => [k, String(st[k] ?? "")]));
+  const settings = Object.fromEntries(SETTING_KEYS.map((k) => [k, String(st[k] ?? "")]));
   for (const [k, v] of Object.entries(THEME_DEFAULTS)) settings[k] = String(st[k] || v);
   return {
     settings,
@@ -401,6 +421,8 @@ async function load() {
         // Someone published from another device since this draft was started.
         // Keep the draft (dropping any print whose picture no longer exists).
         site.prints = site.prints.filter((p) => p.file in base.files || p.file in uploads);
+        const photo = site.settings.about_photo;
+        if (photo && !(photo in base.files) && !(photo in uploads)) site.settings.about_photo = "";
         restoredNote = "Heads up: the website was also changed from another device. Publishing will replace those changes with the ones here.";
         saveDraft();
       }
@@ -723,7 +745,48 @@ $("#add-section").addEventListener("submit", (e) => {
 // ---------------------------------------------------------------------------
 const toHex = (v) => /^#[0-9a-f]{6}$/i.test(v) ? v : /^#[0-9a-f]{3}$/i.test(v) ? "#" + [...v.slice(1)].map((c) => c + c).join("") : null;
 
+// Where to show a picture from: this tab's copy, the published file, or a fresh upload.
+function imageSrc(file) {
+  if (!file) return "";
+  if (local[file]) return local[file];
+  const sha = base.files[file] || uploads[file];
+  return sha ? "/api/blob/" + sha : "";
+}
+
+function renderPhoto() {
+  const file = site.settings.about_photo;
+  const src = imageSrc(file);
+  const box = $("#photo-box");
+  box.replaceChildren(src ? el("img", { src, alt: "About page photo" }) : el("span", { textContent: "No photo" }));
+  $("#photo-remove").hidden = !file;
+  $("#photo-choose").textContent = file ? "Change photo" : "Choose a photo";
+  $("#photo-status").textContent = busy[file] === "uploading" ? "Uploading…" : busy[file] === "failed" ? "Upload failed. Choose the photo again." : "";
+}
+
+$("#photo-input").addEventListener("change", async (e) => {
+  const picked = e.target.files[0];
+  e.target.value = "";
+  if (!picked) return;
+  const { blob, ext } = await shrink(picked);
+  const file = `${newId("about")}.${ext}`;
+  local[file] = URL.createObjectURL(blob);
+  busy[file] = "uploading";
+  site.settings.about_photo = file;
+  renderPhoto(); renderPreview(); changed();
+  api("upload", { method: "POST", body: blob, headers: { "Content-Type": "application/octet-stream" } })
+    .then((res) => { uploads[file] = res.sha; delete busy[file]; })
+    .catch((err) => { busy[file] = "failed"; setStatus(err.message, "bad"); })
+    .finally(() => { changed(); renderPhoto(); });
+});
+
+$("#photo-remove").addEventListener("click", () => {
+  delete busy[site.settings.about_photo];
+  site.settings.about_photo = "";
+  renderPhoto(); renderPreview(); changed();
+});
+
 function renderSettings() {
+  renderPhoto();
   const s = site.settings;
   document.querySelectorAll("#settings-form [data-key]").forEach((input) => { input.value = s[input.dataset.key] || ""; });
   document.querySelectorAll("#settings-form [data-colour]").forEach((input) => { input.value = toHex(s[input.dataset.colour]) || "#000000"; });
@@ -762,6 +825,9 @@ function renderPreview() {
   $("#p-tag").style.color = accent;
   pv.querySelectorAll(".pblock div").forEach((d, i) => { d.style.background = i === 1 ? accent : ink; });
   $("#p-about").textContent = s.about;
+  const photoSrc = imageSrc(s.about_photo);
+  $("#p-photo").hidden = !photoSrc;
+  if (photoSrc && $("#p-photo").getAttribute("src") !== photoSrc) $("#p-photo").src = photoSrc;
   document.querySelectorAll("#preview-switch button").forEach((b) => b.classList.toggle("on", b.dataset.preview === previewMode));
 }
 

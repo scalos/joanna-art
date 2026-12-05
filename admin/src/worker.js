@@ -28,7 +28,7 @@ const SHA = /^[0-9a-f]{40}$/;
 const SETTINGS_LIMITS = {
   name: 120, tagline: 200, email: 200, instagram: 200,
   background: 30, text: 30, accent: 30, font: 10, about: 8000,
-  theme: 10, dark_background: 30, dark_text: 30, dark_accent: 30,
+  theme: 10, dark_background: 30, dark_text: 30, dark_accent: 30, about_photo: 90,
 };
 
 export default {
@@ -362,6 +362,7 @@ async function publish(request, env, gh) {
   // Work out which images to add and which old ones are no longer used.
   const existing = await listPrintFiles(gh, head);
   const referenced = new Set(site.prints.map((p) => p.file));
+  if (site.settings.about_photo) referenced.add(site.settings.about_photo);
   const tree = [];
   for (const file of referenced) {
     if (file in existing) continue;
@@ -411,6 +412,8 @@ function cleanSite(site) {
   const str = (v, max) => (typeof v === "string" ? v : "").slice(0, max);
   const settings = {};
   for (const [k, max] of Object.entries(SETTINGS_LIMITS)) settings[k] = str(site.settings?.[k], max).trim();
+  // The About photo lives with the prints' pictures, so it must be a safe file name too.
+  if (settings.about_photo && !IMAGE_FILE.test(settings.about_photo)) throw new HttpError(400, "Bad photo data.");
 
   const sections = [];
   for (const s of Array.isArray(site.sections) ? site.sections.slice(0, 50) : []) {

@@ -25,7 +25,7 @@ const SITE = path.join(OUT, "site");
 const SHOTS = path.join(OUT, "screenshots");
 const ADMIN = "http://127.0.0.1:8787";
 const EMAIL_DIR = path.join(ROOT, "admin", ".wrangler", "tmp", "email");
-const SUITES = ["publishing", "conflict", "theme", "passwords"]; // passwords last: it changes the password
+const SUITES = ["publishing", "conflict", "theme", "about", "passwords"]; // passwords last: it changes the password
 
 const children = [];
 
@@ -53,7 +53,11 @@ async function main() {
     for (const name of suites) {
       step(`Suite: ${name}`);
       mock.reset();
-      const ctx = { browser, admin: ADMIN, mock, assert, emails, shot: (page, file) => page.screenshot({ path: path.join(SHOTS, `${name}-${file}.png`) }), uploads: path.join(__dirname, "fixture", "uploads") };
+      const ctx = {
+        browser, admin: ADMIN, mock, assert, emails, buildFromMock,
+        shot: (page, file) => page.screenshot({ path: path.join(SHOTS, `${name}-${file}.png`), fullPage: true }),
+        uploads: path.join(__dirname, "fixture", "uploads"),
+      };
       try {
         await require(`./suites/${name}`)(ctx);
         results.push([name, true]);
@@ -87,6 +91,20 @@ function emails() {
     const dir = path.join(EMAIL_DIR, d, "email");
     return fs.existsSync(dir) ? fs.readdirSync(dir).map((f) => path.join(dir, f)) : [];
   }).sort((a, b) => fs.statSync(a).mtimeMs - fs.statSync(b).mtimeMs);
+}
+
+// Build the public site from whatever the admin has published to the fake
+// GitHub, the same way the real "Build and publish site" workflow would.
+let builds = 0;
+function buildFromMock(mock) {
+  const dir = path.join(OUT, `build-${++builds}`);
+  for (const name of mock.files()) {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), mock.file(name));
+  }
+  execFileSync(process.env.PYTHON || "python3", [path.join(ROOT, "build.py"), "--content", path.join(dir, "content"),
+    "--out", path.join(dir, "site")], { stdio: "ignore" });
+  return path.join(dir, "site");
 }
 
 function serveStatic(dir, port) {
