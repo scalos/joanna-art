@@ -28,8 +28,8 @@ except ImportError:
     pass
 
 ROOT = Path(__file__).resolve().parent
-CONTENT = ROOT / "content"
-OUT = ROOT / "_site"
+CONTENT = ROOT / "content"   # can be changed with --content (tests, previews)
+OUT = ROOT / "_site"         # can be changed with --out
 FULL_SIZE = 2000   # longest edge of the enlarged view, in pixels
 THUMB_SIZE = 900   # longest edge of the gallery thumbnails
 
@@ -209,7 +209,12 @@ def render(settings: dict, sections: list[str], items: list[dict], site_url: str
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--site-url", default=os.environ.get("SITE_URL", ""), help="public address, for link previews")
+    ap.add_argument("--content", type=Path, help="content folder to build from (default: content/)")
+    ap.add_argument("--out", type=Path, help="folder to write the site to (default: _site/)")
     args = ap.parse_args()
+    global CONTENT, OUT
+    CONTENT = (args.content or CONTENT).resolve()
+    OUT = (args.out or OUT).resolve()
 
     site = json.loads((CONTENT / "site.json").read_text(encoding="utf-8"))
     settings = dict(DEFAULT_SETTINGS)

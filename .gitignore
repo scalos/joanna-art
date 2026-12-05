@@ -4,3 +4,4 @@ __pycache__/
 node_modules/
 admin/.dev.vars
 admin/.wrangler/
+tests/.out/

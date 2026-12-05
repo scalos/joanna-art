@@ -108,6 +108,40 @@ admin. Bookmark it on Joanna's phone and computer.
   of `admin/wrangler.toml` and fill in `RESET_EMAILS`, `RESET_FROM` and `ADMIN_URL`.
   "Forgot your password?" appears on the login page after the next deploy.
 
+## Making changes safely
+
+Code changes go through a pull request. Nothing reaches Joanna's site or admin
+until the PR is merged into `main`.
+
+1. **Work happens on a branch**, and a pull request is opened for it.
+2. **Tests run automatically** on the PR (*Tests* check). They build the site and drive
+   the real admin in a browser against a fake GitHub: logging in, uploading,
+   captions, sections, reordering, hiding, deleting, publishing, two devices at
+   once, light/dark themes, passwords and reset emails, plus security checks.
+   A red ✗ means something broke. Screenshots are attached to the run under
+   *Artifacts → screenshots*.
+3. **A staging copy is deployed** (*Preview* check), and a comment on the PR links to:
+   - **Staging site:** `https://joanna-art-staging.calos-sam.workers.dev`, built with
+     the PR's code and Joanna's current prints.
+   - **Staging admin:** `https://joanna-art-admin-staging.calos-sam.workers.dev`,
+     running the PR's admin code. Log in with the `ADMIN_PASSWORD` secret. It saves
+     to the `staging` branch, never `main`, and has its own password storage, so
+     anything done there is safe to try. Publishing from it updates the staging site
+     after about a minute.
+
+   There is one staging setup, shared by all PRs: the most recently pushed PR is the
+   one on staging. Every new push resets staging to Joanna's live prints.
+4. **Merge the PR** when it looks right. That deploys it for real, as before.
+5. **If something goes wrong after merging,** press *Revert* on the merged PR. Her
+   prints and settings live in `content/`, separately from the code, so reverting
+   a code change never undoes her content.
+
+To require a PR and passing tests before anything lands on `main`, add a ruleset
+(*Settings → Rules → Rulesets → New branch ruleset*): target `main`, turn on
+*Require a pull request before merging* and *Require status checks to pass*
+(choose **test**), and add **Repository admin** to the *Bypass list*. The bypass
+is needed because the admin publishes Joanna's changes to `main` with your token.
+
 ## How it works
 
 | Path | What it is |
@@ -120,6 +154,10 @@ admin. Bookmark it on Joanna's phone and computer.
 | `admin/public/index.html` | The admin page |
 | `.github/workflows/site.yml` | Builds and deploys the public site on every content change |
 | `.github/workflows/admin.yml` | Deploys the admin to Cloudflare when `admin/` changes |
+| `.github/workflows/test.yml` | Runs `tests/` on every pull request |
+| `.github/workflows/preview.yml` | Deploys the staging site and admin for a pull request |
+| `.github/scripts/` | Small helper scripts used by the workflows |
+| `tests/` | End-to-end tests (`run.js`), a fake GitHub, and test content |
 
 **Security**
 - The password check, the GitHub token and all writes happen in the worker. The
@@ -134,6 +172,10 @@ admin. Bookmark it on Joanna's phone and computer.
 ### Working on it locally
 
 ```sh
+# Run the tests (first time: cd tests && npm install && npx playwright install chromium)
+node tests/run.js              # everything
+node tests/run.js publishing   # one suite: publishing, conflict, theme or passwords
+
 pip install -r requirements.txt
 python build.py && python -m http.server -d _site      # public site at :8000
 

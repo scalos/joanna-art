@@ -1,0 +1,59 @@
+{
+  "settings": {
+    "name": "Joanna",
+    "tagline": "Printmaker",
+    "email": "hello@example.com",
+    "instagram": "example",
+    "background": "#f5f1e8",
+    "text": "#1d1b19",
+    "accent": "#b2412e",
+    "font": "serif",
+    "about": "These are placeholder prints. Use the admin page to add your own work and replace this text.\n\nWrite a few sentences about your practice, your process, or where you're based."
+  },
+  "sections": [
+    "Linocuts",
+    "Etchings"
+  ],
+  "prints": [
+    {
+      "id": "low-sun",
+      "file": "low-sun.jpg",
+      "title": "Low Sun",
+      "details": "reduction linocut, 30 x 40 cm",
+      "section": "Linocuts",
+      "hidden": false
+    },
+    {
+      "id": "heron",
+      "file": "heron.jpg",
+      "title": "Heron",
+      "details": "linocut on Japanese paper",
+      "section": "Linocuts",
+      "hidden": false
+    },
+    {
+      "id": "orbit",
+      "file": "orbit.jpg",
+      "title": "Orbit",
+      "details": "etching and aquatint",
+      "section": "Etchings",
+      "hidden": false
+    },
+    {
+      "id": "fallen-leaves",
+      "file": "fallen-leaves.jpg",
+      "title": "Fallen Leaves",
+      "details": "two-block linocut",
+      "section": "Linocuts",
+      "hidden": false
+    },
+    {
+      "id": "ridgelines",
+      "file": "ridgelines.jpg",
+      "title": "Ridgelines",
+      "details": "soft-ground etching, edition of 12",
+      "section": "Etchings",
+      "hidden": false
+    }
+  ]
+}
