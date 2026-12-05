@@ -5,12 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Website admin</title>
+<meta name="color-scheme" content="light dark">
+<script>document.documentElement.dataset.theme = localStorage.getItem("admin-theme") || "auto";</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d1b19'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23b2412e'/%3E%3C/svg%3E">
 <style>
   :root {
     --paper: #f7f4ee; --card: #fff; --ink: #1d1b19; --muted: #6f6a63; --line: #e2ddd3;
     --accent: #b2412e; --ok: #2f7a4b; --warn: #a86b00; --radius: 10px;
+    --field: #fff; --well: #efebe4; --on-ink: #fff; --ink-hover: #000; --shadow: rgba(0,0,0,.06);
+    color-scheme: light;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  /* Dark mode: follows the device unless switched with the button in the header. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) {
+      --paper: #161514; --card: #201e1c; --ink: #ece7df; --muted: #a29b91; --line: #3a3631;
+      --accent: #e07a62; --ok: #5db37e; --warn: #d9a43c;
+      --field: #1a1917; --well: #2a2724; --on-ink: #161514; --ink-hover: #fff; --shadow: rgba(0,0,0,.35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme=dark] {
+    --paper: #161514; --card: #201e1c; --ink: #ece7df; --muted: #a29b91; --line: #3a3631;
+    --accent: #e07a62; --ok: #5db37e; --warn: #d9a43c;
+    --field: #1a1917; --well: #2a2724; --on-ink: #161514; --ink-hover: #fff; --shadow: rgba(0,0,0,.35);
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font-size: 16px; line-height: 1.45; }
@@ -20,8 +39,8 @@
 
   .btn { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
   .btn:hover { border-color: var(--ink); }
-  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .btn.primary:hover { background: #000; }
+  .btn.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .btn.primary:hover { background: var(--ink-hover); }
   .btn.primary:disabled { opacity: .45; cursor: default; }
   .btn.danger:hover { border-color: var(--accent); color: var(--accent); }
   .icon { border: 0; background: none; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 1rem; color: var(--muted); }
@@ -29,14 +48,14 @@
   .icon:disabled { opacity: .3; cursor: default; background: none; }
 
   input[type=text], input[type=email], input[type=password], select, textarea {
-    width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff;
+    width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--field);
   }
   input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); border-color: var(--accent); }
   label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
 
   /* Login */
   #login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
-  #login form { background: var(--card); padding: 32px; border-radius: 14px; width: min(380px, 100%); box-shadow: 0 8px 30px rgba(0,0,0,.06); }
+  #login form { background: var(--card); padding: 32px; border-radius: 14px; width: min(380px, 100%); box-shadow: 0 8px 30px var(--shadow); }
   #login h1 { margin: 0 0 4px; font-size: 1.4rem; }
   #login p { margin: 0 0 20px; color: var(--muted); }
   #login .btn.primary { width: 100%; margin-top: 16px; padding: 10px; }
@@ -50,7 +69,7 @@
   .linkish { border: 0; background: none; padding: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: .9rem; }
   .linkish:hover { color: var(--ink); }
   .below { margin-top: 18px; text-align: center; font-size: .9rem; color: var(--muted); }
-  #pw-dialog { border: 0; border-radius: 14px; padding: 28px; width: min(400px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+  #pw-dialog { background: var(--card); color: var(--ink); border: 0; border-radius: 14px; padding: 28px; width: min(400px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0,0,0,.2); }
   #pw-dialog::backdrop { background: rgba(0,0,0,.3); }
   #pw-dialog h2 { margin: 0 0 16px; font-size: 1.2rem; }
   .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
@@ -74,16 +93,17 @@
 
   /* Print cards */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
-  .card { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff; display: flex; flex-direction: column; }
+  .card { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--field); display: flex; flex-direction: column; }
   .card.dragging { opacity: .4; }
   .card.drop-target { outline: 3px solid var(--accent); }
-  .card .pic { position: relative; aspect-ratio: 4 / 3; background: #efebe4; display: grid; place-items: center; cursor: grab; }
+  .card .pic { position: relative; aspect-ratio: 4 / 3; background: var(--well); display: grid; place-items: center; cursor: grab; }
   .card .pic img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
   .card.is-hidden .pic img { opacity: .35; }
-  .badge { position: absolute; top: 8px; left: 8px; background: var(--ink); color: #fff; font-size: .75rem; padding: 2px 8px; border-radius: 999px; }
-  .badge.new { background: var(--ok); }
-  .badge.busy { background: var(--warn); }
-  .badge.bad { background: var(--accent); }
+  .badge { position: absolute; top: 8px; left: 8px; background: var(--ink); color: var(--on-ink); font-size: .75rem; padding: 2px 8px; border-radius: 999px; }
+  .badge.new, .badge.busy, .badge.bad { color: #fff; }
+  .badge.new { background: #2f7a4b; }
+  .badge.busy { background: #a86b00; }
+  .badge.bad { background: #b2412e; }
   .card .fields { padding: 12px; display: grid; gap: 8px; }
   .card .fields input, .card .fields select { padding: 6px 8px; font-size: .92rem; }
   .card .tools { display: flex; align-items: center; border-top: 1px solid var(--line); padding: 4px 6px; }
@@ -100,11 +120,22 @@
   .form { display: grid; gap: 14px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .colour { display: flex; gap: 8px; align-items: center; }
-  .colour input[type=color] { width: 44px; height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: #fff; cursor: pointer; }
+  .colour input[type=color] { width: 44px; height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: var(--field); cursor: pointer; }
   .fonts { display: flex; gap: 16px; }
   .fonts label { display: flex; gap: 6px; align-items: center; color: var(--ink); font-size: 1rem; cursor: pointer; }
   textarea { min-height: 180px; resize: vertical; }
-  .preview { border-radius: var(--radius); padding: 28px; border: 1px solid var(--line); align-self: start; position: sticky; top: 80px; }
+  .group { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px 16px; margin: 0; }
+  .group legend { padding: 0 6px; font-size: .85rem; color: var(--muted); }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .three .colour input[type=text] { min-width: 0; }
+  .fonts.wrap { flex-wrap: wrap; gap: 8px 16px; }
+  .small { color: var(--muted); font-size: .85rem; margin: 8px 0 0; }
+  #suggest-dark { margin-top: 12px; }
+  .preview-wrap { align-self: start; position: sticky; top: 80px; }
+  .preview-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin-bottom: 10px; }
+  .preview-switch button { border: 0; background: none; border-radius: 999px; padding: 4px 14px; cursor: pointer; color: var(--muted); font-size: .85rem; }
+  .preview-switch button.on { background: var(--ink); color: var(--on-ink); }
+  .preview { border-radius: var(--radius); padding: 28px; border: 1px solid var(--line); }
   .preview .pname { font-size: 2.2rem; line-height: 1; margin: 0; }
   .preview .ptag { text-transform: uppercase; letter-spacing: .18em; font-size: .75rem; margin: 10px 0 18px; }
   .preview .pblock { display: flex; gap: 10px; margin-bottom: 18px; }
@@ -112,7 +143,7 @@
   .preview .pabout { font-size: .9rem; white-space: pre-line; max-height: 9em; overflow: hidden; }
 
   /* Publish bar */
-  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 12px clamp(14px, 3vw, 32px); display: flex; align-items: center; gap: 12px; z-index: 6; box-shadow: 0 -4px 20px rgba(0,0,0,.04); }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 12px clamp(14px, 3vw, 32px); display: flex; align-items: center; gap: 12px; z-index: 6; box-shadow: 0 -4px 20px var(--shadow); }
   .bar .msg { flex: 1; font-size: .95rem; }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin-right: 8px; vertical-align: 1px; }
   .dot.pending { background: var(--warn); }
@@ -123,11 +154,12 @@
 
   @media (max-width: 760px) {
     .settings { grid-template-columns: 1fr; }
-    .preview { position: static; }
+    .preview-wrap { position: static; }
+    .three { grid-template-columns: 1fr; }
     .bar { flex-wrap: wrap; }
     .bar .msg { flex-basis: 100%; }
     header.top h1 { font-size: .95rem; }
-    header.top { flex-wrap: wrap; gap: 8px 12px; }
+    header.top { flex-wrap: wrap; gap: 8px 12px; position: static; }
     header.top h1 { flex-basis: 100%; }
   }
 </style>
@@ -169,6 +201,7 @@
   <header class="top">
     <h1>Website admin</h1>
     <a id="view-site" href="#" target="_blank" rel="noopener">View website &#8599;</a>
+    <button class="btn" id="admin-theme" title="Switch the admin between light and dark"></button>
     <button class="btn" id="change-pw">Change password</button>
     <button class="btn" id="logout">Log out</button>
   </header>
@@ -223,23 +256,51 @@
             <div><label for="s-instagram">Instagram name (optional)</label><input type="text" id="s-instagram" data-key="instagram" maxlength="200" placeholder="@yourname"></div>
           </div>
           <div><label for="s-about">About you (leave a blank line between paragraphs)</label><textarea id="s-about" data-key="about" maxlength="8000"></textarea></div>
-          <div class="two">
-            <div><label>Background colour</label><div class="colour"><input type="color" data-colour="background"><input type="text" data-key="background" maxlength="30"></div></div>
-            <div><label>Text colour</label><div class="colour"><input type="color" data-colour="text"><input type="text" data-key="text" maxlength="30"></div></div>
-          </div>
-          <div class="two">
-            <div><label>Accent colour</label><div class="colour"><input type="color" data-colour="accent"><input type="text" data-key="accent" maxlength="30"></div></div>
-            <div><label>Lettering</label><div class="fonts">
-              <label><input type="radio" name="font" value="serif"> Classic</label>
-              <label><input type="radio" name="font" value="sans"> Modern</label>
-            </div></div>
-          </div>
+          <div><label>Lettering</label><div class="fonts">
+            <label><input type="radio" name="font" value="serif"> Classic</label>
+            <label><input type="radio" name="font" value="sans"> Modern</label>
+          </div></div>
+
+          <fieldset class="group">
+            <legend>Website theme</legend>
+            <div class="fonts wrap">
+              <label><input type="radio" name="theme" value="light"> Light</label>
+              <label><input type="radio" name="theme" value="dark"> Dark</label>
+              <label><input type="radio" name="theme" value="auto"> Match the visitor's device</label>
+            </div>
+            <p class="small" id="theme-help"></p>
+          </fieldset>
+
+          <fieldset class="group" id="light-colours">
+            <legend>Light colours</legend>
+            <div class="three">
+              <div><label>Background</label><div class="colour"><input type="color" data-colour="background" aria-label="Background"><input type="text" data-key="background" maxlength="30" aria-label="Background code"></div></div>
+              <div><label>Text</label><div class="colour"><input type="color" data-colour="text" aria-label="Text"><input type="text" data-key="text" maxlength="30" aria-label="Text code"></div></div>
+              <div><label>Accent</label><div class="colour"><input type="color" data-colour="accent" aria-label="Accent"><input type="text" data-key="accent" maxlength="30" aria-label="Accent code"></div></div>
+            </div>
+          </fieldset>
+
+          <fieldset class="group" id="dark-colours">
+            <legend>Dark colours</legend>
+            <div class="three">
+              <div><label>Background</label><div class="colour"><input type="color" data-colour="dark_background" aria-label="Background"><input type="text" data-key="dark_background" maxlength="30" aria-label="Background code"></div></div>
+              <div><label>Text</label><div class="colour"><input type="color" data-colour="dark_text" aria-label="Text"><input type="text" data-key="dark_text" maxlength="30" aria-label="Text code"></div></div>
+              <div><label>Accent</label><div class="colour"><input type="color" data-colour="dark_accent" aria-label="Accent"><input type="text" data-key="dark_accent" maxlength="30" aria-label="Accent code"></div></div>
+            </div>
+            <button type="button" class="linkish" id="suggest-dark">Use suggested dark colours</button>
+          </fieldset>
+        </div>
+        <div class="preview-wrap">
+        <div class="preview-switch" id="preview-switch" role="group" aria-label="Preview colours">
+          <button type="button" data-preview="light" class="on">Light</button>
+          <button type="button" data-preview="dark">Dark</button>
         </div>
         <div class="preview" id="preview" aria-label="Preview">
           <p class="pname" id="p-name"></p>
           <p class="ptag" id="p-tag"></p>
           <div class="pblock"><div></div><div></div><div></div></div>
           <div class="pabout" id="p-about"></div>
+        </div>
         </div>
       </div>
     </section>
@@ -294,12 +355,17 @@ async function api(path, options = {}) {
   return data;
 }
 
+// Website theme defaults (match build.py), for sites saved before themes existed.
+const THEME_DEFAULTS = { theme: "light", dark_background: "#161514", dark_text: "#ebe5da", dark_accent: "#e07a5f" };
+
 // Keep only known fields in a fixed shape, so comparing drafts is reliable.
 function normalise(s) {
   const st = s.settings || {};
   const keys = ["name", "tagline", "email", "instagram", "background", "text", "accent", "font", "about"];
+  const settings = Object.fromEntries(keys.map((k) => [k, String(st[k] ?? "")]));
+  for (const [k, v] of Object.entries(THEME_DEFAULTS)) settings[k] = String(st[k] || v);
   return {
-    settings: Object.fromEntries(keys.map((k) => [k, String(st[k] ?? "")])),
+    settings,
     sections: (s.sections || []).map(String),
     prints: (s.prints || []).map((p) => ({
       id: String(p.id), file: String(p.file), title: String(p.title || ""), details: String(p.details || ""),
@@ -393,6 +459,22 @@ function hidePasswords(root) {
   root.querySelectorAll(".pw input").forEach((i) => { i.type = "password"; i.value = ""; });
   root.querySelectorAll(".pw-toggle").forEach((b) => { b.textContent = "Show"; b.setAttribute("aria-label", "Show password"); });
 }
+
+// Admin light/dark switch: Auto (follow the device) -> Light -> Dark
+const THEME_LABELS = { auto: "Theme: Auto", light: "Theme: Light", dark: "Theme: Dark" };
+function showAdminTheme() {
+  const t = document.documentElement.dataset.theme;
+  $("#admin-theme").textContent = THEME_LABELS[t] || THEME_LABELS.auto;
+  $("#admin-theme").setAttribute("aria-label", `Admin colours: ${t}. Click to change.`);
+}
+$("#admin-theme").addEventListener("click", () => {
+  const order = ["auto", "light", "dark"];
+  const next = order[(order.indexOf(document.documentElement.dataset.theme) + 1) % order.length];
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("admin-theme", next);
+  showAdminTheme();
+});
+showAdminTheme();
 
 const post = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -646,36 +728,85 @@ function renderSettings() {
   document.querySelectorAll("#settings-form [data-key]").forEach((input) => { input.value = s[input.dataset.key] || ""; });
   document.querySelectorAll("#settings-form [data-colour]").forEach((input) => { input.value = toHex(s[input.dataset.colour]) || "#000000"; });
   document.querySelectorAll("input[name=font]").forEach((r) => { r.checked = r.value === (s.font === "sans" ? "sans" : "serif"); });
+  document.querySelectorAll("input[name=theme]").forEach((r) => { r.checked = r.value === s.theme; });
+  renderTheme();
+}
+
+const THEME_HELP = {
+  light: "Visitors always see the light colours.",
+  dark: "Visitors always see the dark colours.",
+  auto: "Visitors whose phone or computer is set to dark mode see the dark colours; everyone else sees the light ones.",
+};
+let previewMode = "light";
+
+function renderTheme() {
+  const theme = site.settings.theme;
+  $("#theme-help").textContent = THEME_HELP[theme] || THEME_HELP.light;
+  $("#light-colours").hidden = theme === "dark";
+  $("#dark-colours").hidden = theme === "light";
+  $("#preview-switch").hidden = theme !== "auto";
+  if (theme !== "auto") previewMode = theme === "dark" ? "dark" : "light";
   renderPreview();
 }
 
 function renderPreview() {
   const s = site.settings;
+  const dark = previewMode === "dark";
+  const [bg, ink, accent] = dark ? [s.dark_background, s.dark_text, s.dark_accent] : [s.background, s.text, s.accent];
   const pv = $("#preview");
-  pv.style.background = s.background || "#f5f1e8";
-  pv.style.color = s.text || "#1d1b19";
+  pv.style.background = bg || "#f5f1e8";
+  pv.style.color = ink || "#1d1b19";
   pv.style.fontFamily = s.font === "sans" ? "Helvetica Neue, Helvetica, Arial, sans-serif" : "Georgia, serif";
   $("#p-name").textContent = s.name || "Your name";
   $("#p-tag").textContent = s.tagline;
-  $("#p-tag").style.color = s.accent;
-  pv.querySelectorAll(".pblock div").forEach((d, i) => { d.style.background = i === 1 ? s.accent : s.text; });
+  $("#p-tag").style.color = accent;
+  pv.querySelectorAll(".pblock div").forEach((d, i) => { d.style.background = i === 1 ? accent : ink; });
   $("#p-about").textContent = s.about;
+  document.querySelectorAll("#preview-switch button").forEach((b) => b.classList.toggle("on", b.dataset.preview === previewMode));
 }
+
+// Which colours an edit belongs to decides which preview to show.
+const showPreviewFor = (key) => { if (site.settings.theme === "auto") previewMode = key.startsWith("dark_") ? "dark" : "light"; };
 
 document.querySelectorAll("#settings-form [data-key]").forEach((input) => input.addEventListener("input", () => {
   site.settings[input.dataset.key] = input.value;
+  showPreviewFor(input.dataset.key);
   const picker = document.querySelector(`[data-colour="${input.dataset.key}"]`);
   if (picker && toHex(input.value)) picker.value = toHex(input.value);
   renderPreview(); changed();
 }));
 document.querySelectorAll("#settings-form [data-colour]").forEach((input) => input.addEventListener("input", () => {
   site.settings[input.dataset.colour] = input.value;
+  showPreviewFor(input.dataset.colour);
   document.querySelector(`[data-key="${input.dataset.colour}"]`).value = input.value;
   renderPreview(); changed();
 }));
 document.querySelectorAll("input[name=font]").forEach((r) => r.addEventListener("change", () => {
   site.settings.font = r.value; renderPreview(); changed();
 }));
+document.querySelectorAll("input[name=theme]").forEach((r) => r.addEventListener("change", () => {
+  site.settings.theme = r.value;
+  if (r.value === "auto") previewMode = "dark";
+  renderTheme(); changed();
+}));
+document.querySelectorAll("#preview-switch button").forEach((b) => b.addEventListener("click", () => {
+  previewMode = b.dataset.preview; renderPreview();
+}));
+$("#suggest-dark").addEventListener("click", () => {
+  // Warm near-black paper with off-white ink; keeps her accent if it reads well on dark.
+  const s = site.settings;
+  s.dark_background = THEME_DEFAULTS.dark_background;
+  s.dark_text = THEME_DEFAULTS.dark_text;
+  s.dark_accent = lightness(s.accent) > 0.45 ? s.accent : THEME_DEFAULTS.dark_accent;
+  previewMode = "dark";
+  renderSettings(); changed();
+});
+function lightness(colour) {
+  const hex = toHex(colour || "");
+  if (!hex) return 0;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
+}
 
 // ---------------------------------------------------------------------------
 // Status bar and publishing

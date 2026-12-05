@@ -43,6 +43,10 @@ DEFAULT_SETTINGS = {
     "accent": "#b2412e",
     "font": "serif",
     "about": "",
+    "theme": "light",            # light, dark, or auto (follow the visitor's device)
+    "dark_background": "#161514",
+    "dark_text": "#ebe5da",
+    "dark_accent": "#e07a5f",
 }
 
 
@@ -162,15 +166,32 @@ def render(settings: dict, sections: list[str], items: list[dict], site_url: str
     if items and site_url:
         og_image = f'<meta property="og:image" content="{esc(site_url.rstrip("/") + "/" + items[0]["full"])}">'
 
+    light = (safe_colour(settings["background"], DEFAULT_SETTINGS["background"]),
+             safe_colour(settings["text"], DEFAULT_SETTINGS["text"]),
+             safe_colour(settings["accent"], DEFAULT_SETTINGS["accent"]))
+    dark = (safe_colour(settings["dark_background"], DEFAULT_SETTINGS["dark_background"]),
+            safe_colour(settings["dark_text"], DEFAULT_SETTINGS["dark_text"]),
+            safe_colour(settings["dark_accent"], DEFAULT_SETTINGS["dark_accent"]))
+    palette = lambda c, scheme: (f"--paper: {c[0]}; --ink: {c[1]}; --accent: {c[2]}; "
+                                 f"--font: {font_stack}; color-scheme: {scheme};")
+    theme = settings["theme"].strip().lower()
+    if theme == "dark":
+        theme_css, color_scheme, theme_color = f":root {{ {palette(dark, 'dark')} }}", "dark", dark[0]
+    elif theme == "auto":
+        theme_css = (f":root {{ {palette(light, 'light')} }}\n"
+                     f"@media (prefers-color-scheme: dark) {{ :root {{ {palette(dark, 'dark')} }} }}")
+        color_scheme, theme_color = "light dark", light[0]
+    else:
+        theme_css, color_scheme, theme_color = f":root {{ {palette(light, 'light')} }}", "light", light[0]
+
     template = string.Template((ROOT / "template.html").read_text(encoding="utf-8"))
     return template.substitute(
         name=esc(settings["name"]),
         tagline=esc(settings["tagline"]),
         description=esc(settings["tagline"] or f"Prints by {settings['name']}"),
-        bg=safe_colour(settings["background"], DEFAULT_SETTINGS["background"]),
-        ink=safe_colour(settings["text"], DEFAULT_SETTINGS["text"]),
-        accent=safe_colour(settings["accent"], DEFAULT_SETTINGS["accent"]),
-        font=font_stack,
+        theme_css=theme_css,
+        color_scheme=color_scheme,
+        theme_color=theme_color,
         og_image=og_image,
         filters=filters,
         gallery="\n".join(figures) or '<p class="empty">New prints coming soon.</p>',

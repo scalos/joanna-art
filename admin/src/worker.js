@@ -28,6 +28,7 @@ const SHA = /^[0-9a-f]{40}$/;
 const SETTINGS_LIMITS = {
   name: 120, tagline: 200, email: 200, instagram: 200,
   background: 30, text: 30, accent: 30, font: 10, about: 8000,
+  theme: 10, dark_background: 30, dark_text: 30, dark_accent: 30,
 };
 
 export default {
