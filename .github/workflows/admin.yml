@@ -9,16 +9,37 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+      CONTENT_TOKEN: ${{ secrets.CONTENT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - uses: cloudflare/wrangler-action@v3
+
+      - name: Check secrets are set
+        run: |
+          missing=""
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID ADMIN_PASSWORD CONTENT_TOKEN; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets first (see README, 'One-time setup'):$missing"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: admin
-          secrets: |
-            ADMIN_PASSWORD
-            CONTENT_TOKEN
-        env:
-          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-          CONTENT_TOKEN: ${{ secrets.CONTENT_TOKEN }}
+          node-version: 22
+
+      - name: Deploy worker
+        run: npx --yes wrangler@4 deploy
+
+      - name: Upload secrets to the worker
+        run: |
+          node -e 'console.log(JSON.stringify({ADMIN_PASSWORD: process.env.ADMIN_PASSWORD, CONTENT_TOKEN: process.env.CONTENT_TOKEN}))' > "$RUNNER_TEMP/secrets.json"
+          npx --yes wrangler@4 secret bulk "$RUNNER_TEMP/secrets.json"
+          rm "$RUNNER_TEMP/secrets.json"
