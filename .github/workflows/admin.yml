@@ -36,7 +36,10 @@ jobs:
           node-version: 22
 
       - name: Deploy worker
-        run: npx --yes wrangler@4 deploy
+        run: |
+          npx --yes wrangler@4 deploy | tee "$RUNNER_TEMP/deploy.log"
+          url=$(grep -oE 'https://[^ ]+\.workers\.dev' "$RUNNER_TEMP/deploy.log" | head -1)
+          echo "### Admin address: $url" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload secrets to the worker
         run: |

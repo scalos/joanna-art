@@ -10,8 +10,7 @@ admin page where Joanna adds prints and edits the site. She never touches GitHub
 ```
 
 - **Public site:** <https://scalos.github.io/joanna-art/>
-- **Admin:** `https://joanna-art-admin.<your-subdomain>.workers.dev` (the address is
-  printed by the first "Deploy admin" run)
+- **Admin:** <https://joanna-art-admin.calos-sam.workers.dev>
 
 ## What Joanna can do in the admin
 
