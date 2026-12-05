@@ -12,9 +12,18 @@
   },
   "sections": [
     "Linocuts",
-    "Etchings"
+    "Etchings",
+    "Peeps"
   ],
   "prints": [
+    {
+      "id": "print-mx9zxk3ji9yo",
+      "file": "print-mx9zxk3ji9yo.jpg",
+      "title": "the squad",
+      "details": "chicken pov",
+      "section": "Peeps",
+      "hidden": false
+    },
     {
       "id": "low-sun",
       "file": "low-sun.jpg",
