@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Website admin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d1b19'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23b2412e'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f7f4ee; --card: #fff; --ink: #1d1b19; --muted: #6f6a63; --line: #e2ddd3;
+    --accent: #b2412e; --ok: #2f7a4b; --warn: #a86b00; --radius: 10px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-size: 16px; line-height: 1.45; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  a { color: inherit; }
+
+  .btn { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn.primary:hover { background: #000; }
+  .btn.primary:disabled { opacity: .45; cursor: default; }
+  .btn.danger:hover { border-color: var(--accent); color: var(--accent); }
+  .icon { border: 0; background: none; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 1rem; color: var(--muted); }
+  .icon:hover { background: var(--paper); color: var(--ink); }
+  .icon:disabled { opacity: .3; cursor: default; background: none; }
+
+  input[type=text], input[type=email], input[type=password], select, textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); border-color: var(--accent); }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+
+  /* Login */
+  #login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  #login form { background: var(--card); padding: 32px; border-radius: 14px; width: min(380px, 100%); box-shadow: 0 8px 30px rgba(0,0,0,.06); }
+  #login h1 { margin: 0 0 4px; font-size: 1.4rem; }
+  #login p { margin: 0 0 20px; color: var(--muted); }
+  #login .btn { width: 100%; margin-top: 14px; padding: 10px; }
+  .error { color: var(--accent); font-size: .9rem; margin-top: 10px; min-height: 1.2em; }
+
+  /* App shell */
+  header.top { display: flex; align-items: center; gap: 16px; padding: 14px clamp(14px, 3vw, 32px); background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  header.top h1 { font-size: 1.05rem; margin: 0; flex: 1; }
+  header.top a, header.top button { font-size: .9rem; }
+  nav.tabs { display: flex; gap: 4px; padding: 16px clamp(14px, 3vw, 32px) 0; max-width: 1200px; margin: 0 auto; }
+  nav.tabs button { border: 0; background: none; padding: 10px 16px; border-radius: 8px 8px 0 0; cursor: pointer; color: var(--muted); font-weight: 500; }
+  nav.tabs button.on { background: var(--card); color: var(--ink); }
+  main { max-width: 1200px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px) 120px; }
+  .panel { background: var(--card); border-radius: 0 var(--radius) var(--radius) var(--radius); padding: clamp(16px, 3vw, 28px); }
+  .hint { color: var(--muted); font-size: .9rem; margin: 0 0 16px; }
+
+  /* Upload area */
+  .drop { border: 2px dashed var(--line); border-radius: var(--radius); padding: 28px 16px; text-align: center; cursor: pointer; margin-bottom: 24px; transition: background .15s, border-color .15s; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+  .drop strong { display: block; font-size: 1.05rem; color: var(--ink); }
+  .drop span { color: var(--muted); font-size: .9rem; }
+
+  /* Print cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+  .card { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff; display: flex; flex-direction: column; }
+  .card.dragging { opacity: .4; }
+  .card.drop-target { outline: 3px solid var(--accent); }
+  .card .pic { position: relative; aspect-ratio: 4 / 3; background: #efebe4; display: grid; place-items: center; cursor: grab; }
+  .card .pic img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .card.is-hidden .pic img { opacity: .35; }
+  .badge { position: absolute; top: 8px; left: 8px; background: var(--ink); color: #fff; font-size: .75rem; padding: 2px 8px; border-radius: 999px; }
+  .badge.new { background: var(--ok); }
+  .badge.busy { background: var(--warn); }
+  .badge.bad { background: var(--accent); }
+  .card .fields { padding: 12px; display: grid; gap: 8px; }
+  .card .fields input, .card .fields select { padding: 6px 8px; font-size: .92rem; }
+  .card .tools { display: flex; align-items: center; border-top: 1px solid var(--line); padding: 4px 6px; }
+  .card .tools .spacer { flex: 1; }
+
+  /* Sections */
+  .sections { display: grid; gap: 8px; max-width: 560px; }
+  .section-row { display: flex; gap: 6px; align-items: center; }
+  .section-row .count { color: var(--muted); font-size: .85rem; min-width: 70px; text-align: right; }
+  .add-row { display: flex; gap: 8px; max-width: 560px; margin-top: 18px; }
+
+  /* Settings */
+  .settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+  .form { display: grid; gap: 14px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .colour { display: flex; gap: 8px; align-items: center; }
+  .colour input[type=color] { width: 44px; height: 38px; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: #fff; cursor: pointer; }
+  .fonts { display: flex; gap: 16px; }
+  .fonts label { display: flex; gap: 6px; align-items: center; color: var(--ink); font-size: 1rem; cursor: pointer; }
+  textarea { min-height: 180px; resize: vertical; }
+  .preview { border-radius: var(--radius); padding: 28px; border: 1px solid var(--line); align-self: start; position: sticky; top: 80px; }
+  .preview .pname { font-size: 2.2rem; line-height: 1; margin: 0; }
+  .preview .ptag { text-transform: uppercase; letter-spacing: .18em; font-size: .75rem; margin: 10px 0 18px; }
+  .preview .pblock { display: flex; gap: 10px; margin-bottom: 18px; }
+  .preview .pblock div { flex: 1; aspect-ratio: 3/4; opacity: .85; }
+  .preview .pabout { font-size: .9rem; white-space: pre-line; max-height: 9em; overflow: hidden; }
+
+  /* Publish bar */
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 12px clamp(14px, 3vw, 32px); display: flex; align-items: center; gap: 12px; z-index: 6; box-shadow: 0 -4px 20px rgba(0,0,0,.04); }
+  .bar .msg { flex: 1; font-size: .95rem; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin-right: 8px; vertical-align: 1px; }
+  .dot.pending { background: var(--warn); }
+  .dot.bad { background: var(--accent); }
+
+  .loading { padding: 80px 20px; text-align: center; color: var(--muted); }
+  .empty { color: var(--muted); text-align: center; padding: 30px; }
+
+  @media (max-width: 760px) {
+    .settings { grid-template-columns: 1fr; }
+    .preview { position: static; }
+    .bar { flex-wrap: wrap; }
+    .bar .msg { flex-basis: 100%; }
+    header.top h1 { font-size: .95rem; }
+  }
+</style>
+</head>
+<body>
+
+<section id="login" hidden>
+  <form id="login-form">
+    <h1>Website admin</h1>
+    <p>Log in to update your website.</p>
+    <label for="password">Password</label>
+    <input type="password" id="password" autocomplete="current-password" required autofocus>
+    <button class="btn primary" type="submit">Log in</button>
+    <div class="error" id="login-error" role="alert"></div>
+  </form>
+</section>
+
+<div id="loading" class="loading">Loading&hellip;</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <h1>Website admin</h1>
+    <a id="view-site" href="#" target="_blank" rel="noopener">View website &#8599;</a>
+    <button class="btn" id="logout">Log out</button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="on" data-tab="prints" role="tab">Prints</button>
+    <button data-tab="sections" role="tab">Sections</button>
+    <button data-tab="settings" role="tab">About &amp; style</button>
+  </nav>
+
+  <main>
+    <section class="panel" id="tab-prints">
+      <label class="drop" id="drop">
+        <input type="file" id="file-input" accept="image/*" multiple hidden>
+        <strong>Add prints</strong>
+        <span>Drag photos here, or tap to choose them</span>
+      </label>
+      <p class="hint">Prints appear on the website in this order. Drag a picture to move it, or use the arrows.</p>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <section class="panel" id="tab-sections" hidden>
+      <p class="hint">Sections become buttons at the top of the gallery, so visitors can see just one kind of work. Choose a print's section on the Prints tab.</p>
+      <div class="sections" id="sections"></div>
+      <form class="add-row" id="add-section">
+        <input type="text" id="new-section" placeholder="New section name, e.g. Linocuts" maxlength="60">
+        <button class="btn" type="submit">Add section</button>
+      </form>
+    </section>
+
+    <section class="panel" id="tab-settings" hidden>
+      <div class="settings">
+        <div class="form" id="settings-form">
+          <div><label for="s-name">Name</label><input type="text" id="s-name" data-key="name" maxlength="120"></div>
+          <div><label for="s-tagline">Tagline (shown under your name)</label><input type="text" id="s-tagline" data-key="tagline" maxlength="200"></div>
+          <div class="two">
+            <div><label for="s-email">Email (optional)</label><input type="email" id="s-email" data-key="email" maxlength="200"></div>
+            <div><label for="s-instagram">Instagram name (optional)</label><input type="text" id="s-instagram" data-key="instagram" maxlength="200" placeholder="@yourname"></div>
+          </div>
+          <div><label for="s-about">About you (leave a blank line between paragraphs)</label><textarea id="s-about" data-key="about" maxlength="8000"></textarea></div>
+          <div class="two">
+            <div><label>Background colour</label><div class="colour"><input type="color" data-colour="background"><input type="text" data-key="background" maxlength="30"></div></div>
+            <div><label>Text colour</label><div class="colour"><input type="color" data-colour="text"><input type="text" data-key="text" maxlength="30"></div></div>
+          </div>
+          <div class="two">
+            <div><label>Accent colour</label><div class="colour"><input type="color" data-colour="accent"><input type="text" data-key="accent" maxlength="30"></div></div>
+            <div><label>Lettering</label><div class="fonts">
+              <label><input type="radio" name="font" value="serif"> Classic</label>
+              <label><input type="radio" name="font" value="sans"> Modern</label>
+            </div></div>
+          </div>
+        </div>
+        <div class="preview" id="preview" aria-label="Preview">
+          <p class="pname" id="p-name"></p>
+          <p class="ptag" id="p-tag"></p>
+          <div class="pblock"><div></div><div></div><div></div></div>
+          <div class="pabout" id="p-about"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="bar">
+    <div class="msg" id="status" aria-live="polite"></div>
+    <button class="btn" id="discard" hidden>Undo all changes</button>
+    <button class="btn primary" id="publish" disabled>Publish changes</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// State
+//   base:    what's currently published ({ head, site, files })
+//   site:    the working copy being edited
+//   uploads: file name -> stored image id, for prints added since publishing
+//   local:   file name -> preview URL for pictures added in this browser tab
+//   busy:    file names still uploading, or failed
+// The working copy is saved in this browser, so closing the tab doesn't lose it.
+// ---------------------------------------------------------------------------
+const DRAFT_KEY = "portfolio-admin-draft-v1";
+const MAX_EDGE = 2400;
+let base = null, site = null, uploads = {}, siteUrl = "", publishedThumbs = {};
+const local = {}, busy = {};
+let deployTimer = null, deployState = null;
+
+const $ = (sel) => document.querySelector(sel);
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (k in n) n[k] = v;
+    else n.setAttribute(k, v);
+  }
+  for (const kid of kids) if (kid != null) n.append(kid);
+  return n;
+};
+
+async function api(path, options = {}) {
+  const res = await fetch("/api/" + path, {
+    credentials: "same-origin",
+    ...options,
+    headers: { "X-Requested-With": "admin", ...(options.headers || {}) },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== "login") { showLogin(); throw new Error("Please log in again."); }
+  if (!res.ok) throw new Error(data.error || `Something went wrong (${res.status}).`);
+  return data;
+}
+
+// Keep only known fields in a fixed shape, so comparing drafts is reliable.
+function normalise(s) {
+  const st = s.settings || {};
+  const keys = ["name", "tagline", "email", "instagram", "background", "text", "accent", "font", "about"];
+  return {
+    settings: Object.fromEntries(keys.map((k) => [k, String(st[k] ?? "")])),
+    sections: (s.sections || []).map(String),
+    prints: (s.prints || []).map((p) => ({
+      id: String(p.id), file: String(p.file), title: String(p.title || ""), details: String(p.details || ""),
+      section: String(p.section || ""), hidden: p.hidden === true,
+    })),
+  };
+}
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const dirty = () => JSON.stringify(site) !== JSON.stringify(base.site);
+
+function saveDraft() {
+  if (dirty()) localStorage.setItem(DRAFT_KEY, JSON.stringify({ head: base.head, site, uploads }));
+  else localStorage.removeItem(DRAFT_KEY);
+}
+
+// ---------------------------------------------------------------------------
+// Start-up and login
+// ---------------------------------------------------------------------------
+async function load() {
+  $("#loading").hidden = false;
+  try {
+    const data = await api("state");
+    base = { head: data.head, site: normalise(data.site), files: data.files };
+    siteUrl = data.siteUrl.replace(/\/$/, "");
+    site = clone(base.site);
+    uploads = {};
+    let restoredNote = "";
+    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+    if (draft) {
+      site = normalise(draft.site);
+      uploads = draft.uploads || {};
+      if (draft.head !== base.head) {
+        // Someone published from another device since this draft was started.
+        // Keep the draft (dropping any print whose picture no longer exists).
+        site.prints = site.prints.filter((p) => p.file in base.files || p.file in uploads);
+        restoredNote = "Heads up: the website was also changed from another device. Publishing will replace those changes with the ones here.";
+        saveDraft();
+      }
+    }
+    $("#view-site").href = siteUrl || "#";
+    $("#loading").hidden = true;
+    $("#login").hidden = true;
+    $("#app").hidden = false;
+    loadPublishedThumbs();
+    renderAll();
+    if (restoredNote) setStatus(restoredNote, "bad");
+  } catch (err) {
+    if ($("#login").hidden) { $("#loading").textContent = err.message; }
+  }
+}
+
+async function loadPublishedThumbs() {
+  if (!siteUrl) return;
+  try {
+    const res = await fetch(siteUrl + "/prints.json", { cache: "no-store" });
+    if (res.ok) { publishedThumbs = await res.json(); renderPrints(); }
+  } catch { /* fall back to the stored originals */ }
+}
+
+function showLogin() {
+  $("#loading").hidden = true;
+  $("#app").hidden = true;
+  $("#login").hidden = false;
+  $("#password").focus();
+}
+
+$("#login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#login-error").textContent = "";
+  try {
+    await api("login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: $("#password").value }) });
+    $("#password").value = "";
+    load();
+  } catch (err) { $("#login-error").textContent = err.message; }
+});
+
+$("#logout").addEventListener("click", async () => {
+  await api("logout", { method: "POST" }).catch(() => {});
+  showLogin();
+});
+
+// ---------------------------------------------------------------------------
+// Tabs
+// ---------------------------------------------------------------------------
+document.querySelectorAll("nav.tabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("nav.tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  for (const t of ["prints", "sections", "settings"]) $("#tab-" + t).hidden = t !== b.dataset.tab;
+}));
+
+function changed() { saveDraft(); renderStatus(); }
+function renderAll() { renderPrints(); renderSections(); renderSettings(); renderStatus(); }
+
+// ---------------------------------------------------------------------------
+// Prints
+// ---------------------------------------------------------------------------
+function thumbFor(p) {
+  if (local[p.file]) return local[p.file];
+  if (publishedThumbs[p.id] && base.files[p.file]) return siteUrl + "/" + publishedThumbs[p.id];
+  const sha = base.files[p.file] || uploads[p.file];
+  return sha ? "/api/blob/" + sha : "";
+}
+
+let dragFrom = null;
+function renderPrints() {
+  const grid = $("#grid");
+  grid.replaceChildren();
+  if (!site.prints.length) { grid.append(el("p", { class: "empty", textContent: "No prints yet. Add some above." })); return; }
+  site.prints.forEach((p, i) => {
+    const isNew = !(p.file in base.files);
+    let badge = null;
+    if (busy[p.file] === "uploading") badge = el("span", { class: "badge busy", textContent: "Uploading…" });
+    else if (busy[p.file] === "failed") badge = el("span", { class: "badge bad", textContent: "Upload failed. Remove and try again." });
+    else if (p.hidden) badge = el("span", { class: "badge", textContent: "Hidden from website" });
+    else if (isNew) badge = el("span", { class: "badge new", textContent: "New" });
+
+    const src = thumbFor(p);
+    const pic = el("div", { class: "pic", draggable: true },
+      src ? el("img", { src, alt: p.title || "Print", loading: "lazy" }) : null, badge);
+
+    const sectionSelect = el("select", { "aria-label": "Section", onchange: (e) => { p.section = e.target.value; changed(); } },
+      el("option", { value: "", textContent: "No section" }),
+      ...site.sections.map((s) => el("option", { value: s, textContent: s, selected: s === p.section })));
+
+    const card = el("article", { class: "card" + (p.hidden ? " is-hidden" : "") },
+      pic,
+      el("div", { class: "fields" },
+        el("input", { type: "text", placeholder: "Title", value: p.title, maxLength: 200, "aria-label": "Title",
+          oninput: (e) => { p.title = e.target.value; changed(); } }),
+        el("input", { type: "text", placeholder: "Details: technique, size, year…", value: p.details, maxLength: 400, "aria-label": "Details",
+          oninput: (e) => { p.details = e.target.value; changed(); } }),
+        site.sections.length ? sectionSelect : null),
+      el("div", { class: "tools" },
+        el("button", { class: "icon", title: "Move earlier", "aria-label": "Move earlier", textContent: "←", disabled: i === 0, onclick: () => move(i, i - 1) }),
+        el("button", { class: "icon", title: "Move later", "aria-label": "Move later", textContent: "→", disabled: i === site.prints.length - 1, onclick: () => move(i, i + 1) }),
+        el("button", { class: "icon", title: "Move to the start", "aria-label": "Move to the start", textContent: "⇤", disabled: i === 0, onclick: () => move(i, 0) }),
+        el("span", { class: "spacer" }),
+        el("button", { class: "icon", textContent: p.hidden ? "Show" : "Hide", title: p.hidden ? "Show on the website" : "Hide from the website (keeps it here)",
+          onclick: () => { p.hidden = !p.hidden; changed(); renderPrints(); } }),
+        el("button", { class: "icon", textContent: "Delete", title: "Delete this print",
+          onclick: () => removePrint(i) })));
+
+    pic.addEventListener("dragstart", (e) => { dragFrom = i; card.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); });
+    pic.addEventListener("dragend", () => { card.classList.remove("dragging"); dragFrom = null; });
+    card.addEventListener("dragover", (e) => { if (dragFrom !== null) { e.preventDefault(); card.classList.add("drop-target"); } });
+    card.addEventListener("dragleave", () => card.classList.remove("drop-target"));
+    card.addEventListener("drop", (e) => { e.preventDefault(); card.classList.remove("drop-target"); if (dragFrom !== null) move(dragFrom, i); });
+    grid.append(card);
+  });
+}
+
+function move(from, to) {
+  if (to < 0 || to >= site.prints.length || from === to) return;
+  const [p] = site.prints.splice(from, 1);
+  site.prints.splice(to, 0, p);
+  changed(); renderPrints();
+}
+
+function removePrint(i) {
+  const p = site.prints[i];
+  if (!confirm(`Delete "${p.title || "this print"}" from the website?\n\nTip: "Hide" keeps it here without showing it.`)) return;
+  site.prints.splice(i, 1);
+  delete uploads[p.file]; delete busy[p.file];
+  changed(); renderPrints();
+}
+
+// Adding photos: shrink in the browser, then store on GitHub straight away.
+function titleFromFilename(name) {
+  const stem = name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim();
+  if (/^(IMG|DSC|PXL|Photo|Screenshot|image)\b/i.test(stem) || /^[\d\s_-]+$/.test(stem)) return { title: "", details: "" };
+  const [title, ...rest] = stem.split(" - ");
+  return { title: title.trim(), details: rest.join(" - ").trim() };
+}
+
+function newId(title) {
+  const slug = (title || "print").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "print";
+  return `${slug}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, MAX_EDGE / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.9));
+    if (blob) return { blob, ext: "jpg" };
+  } catch { /* this browser can't read the format (e.g. HEIC): send the original, the site build converts it */ }
+  const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace("jpeg", "jpg");
+  return { blob: file, ext: /^(jpg|png|webp|gif|heic|heif|tiff?)$/.test(ext) ? ext : "jpg" };
+}
+
+async function addFiles(files) {
+  const images = [...files].filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
+  if (!images.length) return;
+  for (const file of images.reverse()) {
+    const { title, details } = titleFromFilename(file.name);
+    const id = newId(title);
+    const p = { id, file: "", title, details, section: "", hidden: false };
+    const { blob, ext } = await shrink(file);
+    p.file = `${id}.${ext}`;
+    local[p.file] = URL.createObjectURL(blob);
+    busy[p.file] = "uploading";
+    site.prints.unshift(p);
+    changed(); renderPrints();
+    api("upload", { method: "POST", body: blob, headers: { "Content-Type": "application/octet-stream" } })
+      .then((res) => { uploads[p.file] = res.sha; delete busy[p.file]; })
+      .catch((err) => { busy[p.file] = "failed"; setStatus(err.message, "bad"); })
+      .finally(() => { changed(); renderPrints(); });
+  }
+}
+
+const drop = $("#drop");
+$("#file-input").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+drop.addEventListener("dragover", (e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); drop.classList.add("over"); } });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); addFiles(e.dataTransfer.files); });
+
+// ---------------------------------------------------------------------------
+// Sections
+// ---------------------------------------------------------------------------
+function renderSections() {
+  const box = $("#sections");
+  box.replaceChildren();
+  if (!site.sections.length) box.append(el("p", { class: "hint", textContent: "No sections yet. Without sections, all prints are shown together." }));
+  site.sections.forEach((name, i) => {
+    const count = site.prints.filter((p) => p.section === name).length;
+    box.append(el("div", { class: "section-row" },
+      el("input", { type: "text", value: name, maxLength: 60, "aria-label": "Section name",
+        onchange: (e) => renameSection(i, e.target.value) }),
+      el("span", { class: "count", textContent: `${count} print${count === 1 ? "" : "s"}` }),
+      el("button", { class: "icon", textContent: "↑", title: "Move up", "aria-label": "Move up", disabled: i === 0, onclick: () => moveSection(i, -1) }),
+      el("button", { class: "icon", textContent: "↓", title: "Move down", "aria-label": "Move down", disabled: i === site.sections.length - 1, onclick: () => moveSection(i, 1) }),
+      el("button", { class: "icon", textContent: "Delete", onclick: () => deleteSection(i) })));
+  });
+}
+
+function renameSection(i, value) {
+  const name = value.trim();
+  const old = site.sections[i];
+  if (!name || (name !== old && site.sections.includes(name))) { renderSections(); return; }
+  site.sections[i] = name;
+  site.prints.forEach((p) => { if (p.section === old) p.section = name; });
+  changed(); renderSections(); renderPrints();
+}
+function moveSection(i, d) {
+  const [s] = site.sections.splice(i, 1);
+  site.sections.splice(i + d, 0, s);
+  changed(); renderSections(); renderPrints();
+}
+function deleteSection(i) {
+  const name = site.sections[i];
+  if (!confirm(`Delete the section "${name}"?\n\nThe prints in it stay on the website, just without a section.`)) return;
+  site.sections.splice(i, 1);
+  site.prints.forEach((p) => { if (p.section === name) p.section = ""; });
+  changed(); renderSections(); renderPrints();
+}
+$("#add-section").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("#new-section").value.trim();
+  if (!name || site.sections.includes(name)) return;
+  site.sections.push(name);
+  $("#new-section").value = "";
+  changed(); renderSections(); renderPrints();
+});
+
+// ---------------------------------------------------------------------------
+// About & style
+// ---------------------------------------------------------------------------
+const toHex = (v) => /^#[0-9a-f]{6}$/i.test(v) ? v : /^#[0-9a-f]{3}$/i.test(v) ? "#" + [...v.slice(1)].map((c) => c + c).join("") : null;
+
+function renderSettings() {
+  const s = site.settings;
+  document.querySelectorAll("#settings-form [data-key]").forEach((input) => { input.value = s[input.dataset.key] || ""; });
+  document.querySelectorAll("#settings-form [data-colour]").forEach((input) => { input.value = toHex(s[input.dataset.colour]) || "#000000"; });
+  document.querySelectorAll("input[name=font]").forEach((r) => { r.checked = r.value === (s.font === "sans" ? "sans" : "serif"); });
+  renderPreview();
+}
+
+function renderPreview() {
+  const s = site.settings;
+  const pv = $("#preview");
+  pv.style.background = s.background || "#f5f1e8";
+  pv.style.color = s.text || "#1d1b19";
+  pv.style.fontFamily = s.font === "sans" ? "Helvetica Neue, Helvetica, Arial, sans-serif" : "Georgia, serif";
+  $("#p-name").textContent = s.name || "Your name";
+  $("#p-tag").textContent = s.tagline;
+  $("#p-tag").style.color = s.accent;
+  pv.querySelectorAll(".pblock div").forEach((d, i) => { d.style.background = i === 1 ? s.accent : s.text; });
+  $("#p-about").textContent = s.about;
+}
+
+document.querySelectorAll("#settings-form [data-key]").forEach((input) => input.addEventListener("input", () => {
+  site.settings[input.dataset.key] = input.value;
+  const picker = document.querySelector(`[data-colour="${input.dataset.key}"]`);
+  if (picker && toHex(input.value)) picker.value = toHex(input.value);
+  renderPreview(); changed();
+}));
+document.querySelectorAll("#settings-form [data-colour]").forEach((input) => input.addEventListener("input", () => {
+  site.settings[input.dataset.colour] = input.value;
+  document.querySelector(`[data-key="${input.dataset.colour}"]`).value = input.value;
+  renderPreview(); changed();
+}));
+document.querySelectorAll("input[name=font]").forEach((r) => r.addEventListener("change", () => {
+  site.settings.font = r.value; renderPreview(); changed();
+}));
+
+// ---------------------------------------------------------------------------
+// Status bar and publishing
+// ---------------------------------------------------------------------------
+function setStatus(text, kind = "ok") {
+  const status = $("#status");
+  status.replaceChildren(el("span", { class: "dot " + (kind === "ok" ? "" : kind) }), text);
+}
+
+function renderStatus() {
+  const uploading = Object.values(busy).includes("uploading");
+  const failed = Object.values(busy).includes("failed");
+  const isDirty = dirty();
+  $("#publish").disabled = !isDirty || uploading || failed;
+  $("#discard").hidden = !isDirty;
+  if (uploading) setStatus("Uploading pictures…", "pending");
+  else if (failed) setStatus("A picture didn't upload. Delete it and add it again.", "bad");
+  else if (isDirty) setStatus("You have changes that aren't on the website yet.", "pending");
+  else if (deployState === "building") setStatus("Publishing… your website updates in about a minute.", "pending");
+  else if (deployState === "failed") setStatus("The website couldn't be updated. Ask for help (the changes are saved).", "bad");
+  else if (deployState === "live") {
+    setStatus("", "ok");
+    $("#status").append("Your website is up to date. ", el("a", { href: siteUrl, target: "_blank", rel: "noopener", textContent: "Have a look ↗" }));
+  } else setStatus("Everything is published.");
+}
+
+$("#discard").addEventListener("click", () => {
+  if (!confirm("Undo all changes since you last published?")) return;
+  site = clone(base.site);
+  uploads = {};
+  for (const k of Object.keys(busy)) delete busy[k];
+  changed(); renderAll();
+});
+
+$("#publish").addEventListener("click", async () => {
+  const btn = $("#publish");
+  btn.disabled = true;
+  setStatus("Saving…", "pending");
+  try {
+    const res = await api("publish", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ base: base.head, site, uploads }),
+    });
+    const files = {};
+    for (const p of site.prints) files[p.file] = base.files[p.file] || uploads[p.file];
+    base = { head: res.head, site: clone(site), files };
+    uploads = {};
+    saveDraft();
+    watchDeploy(res.head);
+  } catch (err) {
+    setStatus(err.message, "bad");
+    btn.disabled = false;
+  }
+});
+
+function watchDeploy(sha) {
+  clearTimeout(deployTimer);
+  deployState = "building";
+  renderStatus();
+  const started = Date.now();
+  const check = async () => {
+    try {
+      const res = await api("deploy-status?sha=" + sha);
+      if (res.status === "live" || res.status === "failed") {
+        deployState = res.status;
+        if (res.status === "live") loadPublishedThumbs();
+        renderStatus();
+        return;
+      }
+    } catch { /* keep trying */ }
+    if (Date.now() - started < 10 * 60 * 1000) deployTimer = setTimeout(check, 8000);
+    else { deployState = null; renderStatus(); }
+  };
+  deployTimer = setTimeout(check, 10000);
+}
+
+window.addEventListener("beforeunload", (e) => {
+  if (Object.values(busy).includes("uploading")) { e.preventDefault(); e.returnValue = ""; }
+});
+
+load();
+</script>
+</body>
+</html>

@@ -1,91 +1,131 @@
 # Joanna's print portfolio
 
-A lightweight gallery site, hosted free on GitHub Pages. Joanna never touches GitHub.
-Her prints and settings live in a shared Google Drive folder, and a scheduled
-GitHub Action rebuilds the site from that folder every 2 hours.
+A lightweight gallery site, hosted free on GitHub Pages, with a password-protected
+admin page where Joanna adds prints and edits the site. She never touches GitHub.
 
 ```
- Shared Google Drive     ──(every 2h)──▶  build.py  ──▶  GitHub Pages
-  photos + settings doc                   resize, caption,
-                                          generate HTML
+ Admin page (Cloudflare, free)                 GitHub                      GitHub Pages
+ log in, upload, caption,   ── Publish ──▶  commit to content/  ──▶  build.py  ──▶  public site
+ reorder, sections, settings                (images + site.json)    (about a minute)
 ```
 
-## How Joanna updates the site
+- **Public site:** <https://scalos.github.io/joanna-art/>
+- **Admin:** `https://joanna-art-admin.<your-subdomain>.workers.dev` (the address is
+  printed by the first "Deploy admin" run)
 
-See [`HOW-TO-ADD-PRINTS.txt`](HOW-TO-ADD-PRINTS.txt). In short:
+## What Joanna can do in the admin
 
-- **Add a print:** drop a photo in the folder, named `Title - details.jpg`.
-- **Group prints:** use sub-folders. Each one becomes a filter button.
-- **Hide a print:** move it into a folder starting with `_` (e.g. `_drafts`).
-- **Change name, bio, contact details or colours:** edit the `settings` Google Doc.
+- **Add prints:** drag photos in, or tap to choose them from a phone. They're shrunk
+  in the browser before uploading, so photos straight from a phone are fine.
+- **Edit captions:** type a title and details (technique, size, year...).
+- **Reorder:** drag a print, or use the arrows. The website shows prints in this order.
+- **Hide or delete:** hidden prints stay in the admin but come off the website.
+- **Sections:** create sections such as "Linocuts" and assign prints to them. Each
+  section becomes a filter button on the site.
+- **About & style:** name, tagline, bio, email, Instagram, colours and lettering,
+  with a live preview.
+- **Publish:** nothing changes on the website until she presses **Publish changes**.
+  The admin then shows when the update is live (about a minute). Unpublished work is
+  saved in her browser, so closing the tab doesn't lose it.
 
 ## One-time setup
 
-1. **Make this repository public** and set *Settings → Pages → Source* to
-   **GitHub Actions**. (Done.)
-2. **Create the shared Google Drive folder.**
-   - Make a folder (e.g. `Website`) and share it with Joanna as an **Editor**.
-   - Set *General access* to **Anyone with the link → Viewer**, then copy the link.
-   - Create a Google Doc in the folder named **`settings`** and paste in the
-     contents of [`example-content/settings.txt`](example-content/settings.txt).
-   - Upload [`HOW-TO-ADD-PRINTS.txt`](HOW-TO-ADD-PRINTS.txt) for Joanna's reference.
-3. **Create a Google API key.** It's free and you only do this once. It lets the
-   site read the folder.
-   1. Go to <https://console.cloud.google.com/>, sign in, and create a project
-      (e.g. "joanna-art").
-   2. Go to *APIs & Services → Library*, search for **Google Drive API**, and click
-      **Enable**.
-   3. Go to *APIs & Services → Credentials → Create credentials → API key*.
-   4. Edit the key. Under *API restrictions* choose **Restrict key → Google Drive
-      API**, then save. The key can only read files that are already public-by-link.
-4. **Give both to the site.** Go to *Settings → Secrets and variables → Actions →
-   New repository secret* and add two secrets:
-   - `CONTENT_URL`: the folder link
-   - `GOOGLE_API_KEY`: the key
+Pages is already on. The rest takes about 15 minutes.
 
-   Secrets keep the folder link and key hidden even though this repository is public.
-5. **Run it.** Go to *Actions → Build and publish site → Run workflow*. The site
-   appears at `https://scalos.github.io/joanna-art/`.
+### 1. Create a GitHub token for the admin
 
-Until `CONTENT_URL` is set, the site shows the placeholder prints in
-`example-content/`. A shared Dropbox folder link also works as `CONTENT_URL`,
-and it needs no API key.
+This lets the admin save changes to this repository, and nothing else.
 
-### If a build fails
+1. Go to GitHub → your photo → **Settings → Developer settings → Personal access
+   tokens → Fine-grained tokens → Generate new token**.
+2. Fill it in:
+   - **Name:** `joanna-art admin`
+   - **Expiration:** the longest offered (then set a calendar reminder to renew it)
+   - **Repository access:** *Only select repositories* → `joanna-art`
+   - **Permissions → Repository permissions:** **Contents: Read and write** and
+     **Actions: Read-only**
+3. Generate it and copy the token.
 
-Open the failed run under *Actions*. The "Build site" step says what's wrong in
-plain words. Usually the folder isn't shared as "Anyone with the link", or the
-Drive API isn't enabled for the key.
+### 2. Set up Cloudflare
 
-### Update now instead of waiting
+1. Sign up at <https://dash.cloudflare.com/sign-up> (the free plan).
+2. Open **Workers & Pages** once. If it asks you to choose a `workers.dev`
+   subdomain, pick one (e.g. `joanna`). It becomes part of the admin's address.
+3. Copy your **Account ID**. It's in the right-hand column of the Workers & Pages
+   overview (or under *Account home → ⋯ → Copy account ID*).
+4. Create an API token: **My Profile → API Tokens → Create Token → "Edit Cloudflare
+   Workers" template**. Choose your account under *Account Resources* and *All zones*
+   under *Zone Resources*, then **Continue → Create Token**. Copy it.
 
-Go to *Actions → Build and publish site → Run workflow*. This also works from the
-GitHub mobile app.
+### 3. Add four secrets to this repository
+
+Go to **Settings → Secrets and variables → Actions → New repository secret** and add:
+
+| Name | Value |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | the Cloudflare token from step 2 |
+| `CLOUDFLARE_ACCOUNT_ID` | the Account ID from step 2 |
+| `CONTENT_TOKEN` | the GitHub token from step 1 |
+| `ADMIN_PASSWORD` | the password Joanna will use (at least 8 characters; a few random words is good, e.g. `heron ink copper spring`) |
+
+If you added `CONTENT_URL` or `GOOGLE_API_KEY` earlier, delete them because they're no
+longer used. You can also delete the Google Cloud project.
+
+### 4. Deploy the admin
+
+Go to **Actions → Deploy admin → Run workflow**. When it finishes, open the run and look
+for the `https://joanna-art-admin.….workers.dev` address in the log. That's the
+admin. Bookmark it on Joanna's phone and computer.
+
+## Day-to-day
+
+- **Change the admin password:** update the `ADMIN_PASSWORD` secret, then
+  *Actions → Deploy admin → Run workflow*. This logs everyone out.
+- **Renew the GitHub token when it expires:** if publishing starts saying
+  "GitHub refused the request", generate a new token (step 1), update `CONTENT_TOKEN`,
+  and run *Deploy admin* again.
+- **Rebuild the site by hand:** *Actions → Build and publish site → Run workflow*.
+- **Restore an old version:** every publish is a commit, so any earlier state of the
+  site can be brought back from the repository history.
 
 ### Custom domain (later)
 
-1. Buy the domain from any registrar.
-2. In *Settings → Pages → Custom domain*, enter it and follow GitHub's DNS
-   instructions.
-3. Add a repository **variable** (not a secret) called `SITE_URL` set to
-   `https://yourdomain.com`, so link previews use the right address.
+- **Public site:** in *Settings → Pages → Custom domain*, enter the domain and follow
+  GitHub's DNS instructions. Then add a repository **variable** (not a secret) called
+  `SITE_URL` set to `https://yourdomain.com`, and change `SITE_URL` in
+  `admin/wrangler.toml` to match.
+- **Admin:** if the domain's DNS is on Cloudflare, add `admin.yourdomain.com` under
+  *Workers & Pages → joanna-art-admin → Settings → Domains & Routes*.
 
-## Working on the code
+## How it works
+
+| Path | What it is |
+| --- | --- |
+| `content/site.json` | Settings, sections and prints (in display order). Written by the admin |
+| `content/prints/` | Original images (up to 2400px, already shrunk by the admin) |
+| `build.py` | Makes web-sized images (2000px and 900px thumbnails) and writes `_site/` |
+| `template.html`, `assets/` | Public site layout, styles and the gallery viewer |
+| `admin/src/worker.js` | Admin backend: login, image upload, publish (commits via the GitHub API) |
+| `admin/public/index.html` | The admin page |
+| `.github/workflows/site.yml` | Builds and deploys the public site on every content change |
+| `.github/workflows/admin.yml` | Deploys the admin to Cloudflare when `admin/` changes |
+
+**Security**
+- The password check, the GitHub token and all writes happen in the worker. The
+  browser only gets a signed, HttpOnly session cookie (90 days).
+- Login attempts are rate-limited to 5 a minute.
+- The worker validates everything it writes, and only touches files under `content/`.
+
+### Working on it locally
 
 ```sh
 pip install -r requirements.txt
-python build.py                                # builds from example-content/
-python build.py --content ~/Pictures/Website    # or from any local folder
-python -m http.server -d _site                 # preview at http://localhost:8000
+python build.py && python -m http.server -d _site      # public site at :8000
+
+cd admin
+printf 'ADMIN_PASSWORD=localtest123\nCONTENT_TOKEN=<a token>\n' > .dev.vars
+npx wrangler dev                                        # admin at :8787
 ```
 
-| File | What it does |
-| --- | --- |
-| `build.py` | Downloads the Drive folder, resizes images (2000px full, 900px thumbnails), reads captions and settings, and writes `_site/` |
-| `template.html` | Page layout |
-| `assets/style.css` | Styling. Colours and font come from the settings doc |
-| `assets/gallery.js` | Filter buttons and the full-screen viewer (keyboard and swipe) |
-| `.github/workflows/site.yml` | Schedule, build and deploy |
-
-Supported image types: JPG, PNG, WebP, HEIC (iPhone), TIFF and GIF. A file that
-can't be read is skipped and doesn't break the build.
+Locally, the admin writes to the real repository unless `GITHUB_API` in `.dev.vars`
+points somewhere else.
