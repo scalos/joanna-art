@@ -65,7 +65,7 @@ Go to **Settings → Secrets and variables → Actions → New repository secret
 | `CLOUDFLARE_API_TOKEN` | the Cloudflare token from step 2 |
 | `CLOUDFLARE_ACCOUNT_ID` | the Account ID from step 2 |
 | `CONTENT_TOKEN` | the GitHub token from step 1 |
-| `ADMIN_PASSWORD` | the password Joanna will use (at least 8 characters; a few random words is good, e.g. `heron ink copper spring`) |
+| `ADMIN_PASSWORD` | the starting password (at least 8 characters; a few random words is good, e.g. `heron ink copper spring`). She can change it later in the admin |
 
 If you added `CONTENT_URL` or `GOOGLE_API_KEY` earlier, delete them because they're no
 longer used. You can also delete the Google Cloud project.
@@ -78,8 +78,15 @@ admin. Bookmark it on Joanna's phone and computer.
 
 ## Day-to-day
 
-- **Change the admin password:** update the `ADMIN_PASSWORD` secret, then
-  *Actions → Deploy admin → Run workflow*. This logs everyone out.
+- **Change the admin password:** use **Change password** at the top of the admin.
+  Other devices are logged out and need the new password. Once it's been changed
+  there, the `ADMIN_PASSWORD` secret is no longer used.
+- **Forgotten password:** once email reset is switched on (see *Custom domain*),
+  use **Forgot your password?** on the login page. A single-use link, valid for
+  30 minutes, goes to both saved email addresses. Until then, or if email fails:
+  in the Cloudflare dashboard, open *Storage & Databases → KV →
+  joanna-art-admin-auth*, delete the `password` entry, and log in with the
+  `ADMIN_PASSWORD` secret again. Then choose a new password in the admin.
 - **Renew the GitHub token when it expires:** if publishing starts saying
   "GitHub refused the request", generate a new token (step 1), update `CONTENT_TOKEN`,
   and run *Deploy admin* again.
@@ -95,6 +102,11 @@ admin. Bookmark it on Joanna's phone and computer.
   `admin/wrangler.toml` to match.
 - **Admin:** if the domain's DNS is on Cloudflare, add `admin.yourdomain.com` under
   *Workers & Pages → joanna-art-admin → Settings → Domains & Routes*.
+- **Password reset by email:** needs the domain on Cloudflare. Turn on *Email
+  Routing* for the domain, and add both people's addresses as destination addresses
+  (each person confirms by email). Then uncomment the `send_email` block at the bottom
+  of `admin/wrangler.toml` and fill in `RESET_EMAILS`, `RESET_FROM` and `ADMIN_URL`.
+  "Forgot your password?" appears on the login page after the next deploy.
 
 ## How it works
 
@@ -112,7 +124,11 @@ admin. Bookmark it on Joanna's phone and computer.
 **Security**
 - The password check, the GitHub token and all writes happen in the worker. The
   browser only gets a signed, HttpOnly session cookie (90 days).
-- Login attempts are rate-limited to 5 a minute.
+- Login, password-change and reset attempts are rate-limited to 5 a minute, and
+  at most one reset email goes out every 2 minutes.
+- A changed password is stored as a salted PBKDF2 hash in Workers KV, never in
+  plain text. Reset links are single-use, expire after 30 minutes, and only go to
+  the addresses in the config, never to an address typed on the page.
 - The worker validates everything it writes, and only touches files under `content/`.
 
 ### Working on it locally

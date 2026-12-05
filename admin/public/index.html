@@ -39,8 +39,21 @@
   #login form { background: var(--card); padding: 32px; border-radius: 14px; width: min(380px, 100%); box-shadow: 0 8px 30px rgba(0,0,0,.06); }
   #login h1 { margin: 0 0 4px; font-size: 1.4rem; }
   #login p { margin: 0 0 20px; color: var(--muted); }
-  #login .btn { width: 100%; margin-top: 14px; padding: 10px; }
+  #login .btn.primary { width: 100%; margin-top: 16px; padding: 10px; }
   .error { color: var(--accent); font-size: .9rem; margin-top: 10px; min-height: 1.2em; }
+  .note { color: var(--ok); font-size: .9rem; margin-top: 10px; }
+  .field + .field { margin-top: 12px; }
+  .pw { position: relative; }
+  .pw input { padding-right: 64px; }
+  .pw-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--muted); font-size: .85rem; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  .pw-toggle:hover { color: var(--ink); background: var(--paper); }
+  .linkish { border: 0; background: none; padding: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: .9rem; }
+  .linkish:hover { color: var(--ink); }
+  .below { margin-top: 18px; text-align: center; font-size: .9rem; color: var(--muted); }
+  #pw-dialog { border: 0; border-radius: 14px; padding: 28px; width: min(400px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+  #pw-dialog::backdrop { background: rgba(0,0,0,.3); }
+  #pw-dialog h2 { margin: 0 0 16px; font-size: 1.2rem; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
 
   /* App shell */
   header.top { display: flex; align-items: center; gap: 16px; padding: 14px clamp(14px, 3vw, 32px); background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
@@ -114,6 +127,8 @@
     .bar { flex-wrap: wrap; }
     .bar .msg { flex-basis: 100%; }
     header.top h1 { font-size: .95rem; }
+    header.top { flex-wrap: wrap; gap: 8px 12px; }
+    header.top h1 { flex-basis: 100%; }
   }
 </style>
 </head>
@@ -123,10 +138,28 @@
   <form id="login-form">
     <h1>Website admin</h1>
     <p>Log in to update your website.</p>
-    <label for="password">Password</label>
-    <input type="password" id="password" autocomplete="current-password" required autofocus>
+    <div class="field"><label for="password">Password</label><div class="pw"><input type="password" id="password" autocomplete="current-password" required autofocus><button type="button" class="pw-toggle" aria-label="Show password" aria-controls="password">Show</button></div></div>
     <button class="btn primary" type="submit">Log in</button>
     <div class="error" id="login-error" role="alert"></div>
+    <div class="below" id="forgot-row"></div>
+  </form>
+
+  <form id="forgot-form" hidden>
+    <h1>Forgot your password?</h1>
+    <p>We'll email a link to choose a new one. It goes to the email addresses saved for this website.</p>
+    <button class="btn primary" type="submit">Email me a reset link</button>
+    <div class="error" id="forgot-error" role="alert"></div>
+    <div class="note" id="forgot-note" role="status"></div>
+    <div class="below"><button type="button" class="linkish" data-show="login-form">Back to log in</button></div>
+  </form>
+
+  <form id="reset-form" hidden>
+    <h1>Choose a new password</h1>
+    <p>At least 8 characters. A few random words is easy to remember and hard to guess.</p>
+    <div class="field"><label for="reset-new">New password</label><div class="pw"><input type="password" id="reset-new" autocomplete="new-password" required minlength="8"><button type="button" class="pw-toggle" aria-label="Show password" aria-controls="reset-new">Show</button></div></div>
+    <div class="field"><label for="reset-confirm">Type it again</label><div class="pw"><input type="password" id="reset-confirm" autocomplete="new-password" required minlength="8"><button type="button" class="pw-toggle" aria-label="Show password" aria-controls="reset-confirm">Show</button></div></div>
+    <button class="btn primary" type="submit">Save and log in</button>
+    <div class="error" id="reset-error" role="alert"></div>
   </form>
 </section>
 
@@ -136,8 +169,23 @@
   <header class="top">
     <h1>Website admin</h1>
     <a id="view-site" href="#" target="_blank" rel="noopener">View website &#8599;</a>
+    <button class="btn" id="change-pw">Change password</button>
     <button class="btn" id="logout">Log out</button>
   </header>
+
+  <dialog id="pw-dialog">
+    <form id="pw-form">
+      <h2>Change password</h2>
+      <div class="field"><label for="pw-current">Current password</label><div class="pw"><input type="password" id="pw-current" autocomplete="current-password" required><button type="button" class="pw-toggle" aria-label="Show password" aria-controls="pw-current">Show</button></div></div>
+      <div class="field"><label for="pw-new">New password (at least 8 characters)</label><div class="pw"><input type="password" id="pw-new" autocomplete="new-password" required minlength="8"><button type="button" class="pw-toggle" aria-label="Show password" aria-controls="pw-new">Show</button></div></div>
+      <div class="field"><label for="pw-confirm">Type the new password again</label><div class="pw"><input type="password" id="pw-confirm" autocomplete="new-password" required minlength="8"><button type="button" class="pw-toggle" aria-label="Show password" aria-controls="pw-confirm">Show</button></div></div>
+      <div class="error" id="pw-error" role="alert"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="pw-cancel">Cancel</button>
+        <button type="submit" class="btn primary">Save password</button>
+      </div>
+    </form>
+  </dialog>
 
   <nav class="tabs" role="tablist">
     <button class="on" data-tab="prints" role="tab">Prints</button>
@@ -315,15 +363,81 @@ function showLogin() {
   $("#loading").hidden = true;
   $("#app").hidden = true;
   $("#login").hidden = false;
-  $("#password").focus();
+  showForm("login-form");
+  api("config").then((cfg) => {
+    const row = $("#forgot-row");
+    row.replaceChildren(cfg.resetAvailable
+      ? el("button", { type: "button", class: "linkish", textContent: "Forgot your password?", onclick: () => showForm("forgot-form") })
+      : "Forgot your password? Ask whoever set up the website to reset it.");
+  }).catch(() => {});
 }
+
+function showForm(id) {
+  for (const f of ["login-form", "forgot-form", "reset-form"]) $("#" + f).hidden = f !== id;
+  for (const e of document.querySelectorAll("#login .error, #login .note")) e.textContent = "";
+  const first = $("#" + id).querySelector("input");
+  if (first) first.focus();
+}
+document.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("click", () => showForm(b.dataset.show)));
+
+// "Show" / "Hide" buttons on password boxes
+document.querySelectorAll(".pw-toggle").forEach((btn) => btn.addEventListener("click", () => {
+  const input = document.getElementById(btn.getAttribute("aria-controls"));
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  btn.textContent = show ? "Hide" : "Show";
+  btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  input.focus();
+}));
+function hidePasswords(root) {
+  root.querySelectorAll(".pw input").forEach((i) => { i.type = "password"; i.value = ""; });
+  root.querySelectorAll(".pw-toggle").forEach((b) => { b.textContent = "Show"; b.setAttribute("aria-label", "Show password"); });
+}
+
+const post = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+$("#forgot-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#forgot-error").textContent = ""; $("#forgot-note").textContent = "";
+  const btn = e.submitter; btn.disabled = true;
+  try { $("#forgot-note").textContent = (await post("reset-request", {})).message; }
+  catch (err) { $("#forgot-error").textContent = err.message; }
+  finally { btn.disabled = false; }
+});
+
+const resetToken = () => (location.hash.match(/^#reset=([\w-]+)$/) || [])[1];
+$("#reset-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#reset-error").textContent = "";
+  if ($("#reset-new").value !== $("#reset-confirm").value) { $("#reset-error").textContent = "The two passwords don't match."; return; }
+  try {
+    await post("reset", { token: resetToken(), password: $("#reset-new").value });
+    hidePasswords($("#reset-form"));
+    history.replaceState(null, "", location.pathname);
+    load();
+  } catch (err) { $("#reset-error").textContent = err.message; }
+});
+
+$("#change-pw").addEventListener("click", () => { hidePasswords($("#pw-form")); $("#pw-error").textContent = ""; $("#pw-dialog").showModal(); });
+$("#pw-cancel").addEventListener("click", () => $("#pw-dialog").close());
+$("#pw-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#pw-error").textContent = "";
+  if ($("#pw-new").value !== $("#pw-confirm").value) { $("#pw-error").textContent = "The two new passwords don't match."; return; }
+  try {
+    await post("password", { current: $("#pw-current").value, password: $("#pw-new").value });
+    $("#pw-dialog").close();
+    hidePasswords($("#pw-form"));
+    setStatus("Password changed. Other devices will need to log in again with the new one.");
+  } catch (err) { $("#pw-error").textContent = err.message; }
+});
 
 $("#login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("#login-error").textContent = "";
   try {
     await api("login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: $("#password").value }) });
-    $("#password").value = "";
+    hidePasswords($("#login-form"));
     load();
   } catch (err) { $("#login-error").textContent = err.message; }
 });
@@ -643,7 +757,16 @@ window.addEventListener("beforeunload", (e) => {
   if (Object.values(busy).includes("uploading")) { e.preventDefault(); e.returnValue = ""; }
 });
 
-load();
+function openResetForm() {
+  $("#loading").hidden = true;
+  $("#app").hidden = true;
+  $("#login").hidden = false;
+  showForm("reset-form");
+}
+// A reset link opens the "choose a new password" form, even if the admin
+// was already open in this tab.
+window.addEventListener("hashchange", () => { if (resetToken()) openResetForm(); });
+if (resetToken()) openResetForm(); else load();
 </script>
 </body>
 </html>

@@ -6,13 +6,21 @@
 // "Build and publish site" workflow, which updates the public site.
 //
 // Configuration (see wrangler.toml and the README):
-//   ADMIN_PASSWORD  secret  the password Joanna logs in with
+//   ADMIN_PASSWORD  secret  the starting password. Once a new password is set in
+//                           the admin (or by email reset), the one stored in KV is
+//                           used instead.
 //   CONTENT_TOKEN   secret  fine-grained GitHub token: Contents read/write,
 //                           Actions read, on this repository only
+//   AUTH            KV      stores the changed password and reset links
+//   EMAIL           send_email binding, plus RESET_EMAILS and RESET_FROM
+//                           variables: optional, turns on "Forgot password?"
 //   GITHUB_REPO, GITHUB_BRANCH, SITE_URL   plain variables
 
 const SESSION_COOKIE = "admin_session";
 const SESSION_DAYS = 90;
+const RESET_MINUTES = 30;
+const MIN_PASSWORD = 8;
+const PBKDF2_ITERATIONS = 10000; // kept low: the free Workers plan allows ~10ms of CPU per request
 const MAX_UPLOAD = 25 * 1024 * 1024;
 const IMAGE_FILE = /^[a-z0-9][a-z0-9-]{0,80}\.(jpe?g|png|webp|gif|heic|heif|tiff?)$/;
 const ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
@@ -44,7 +52,7 @@ class HttpError extends Error {
 }
 
 async function handleApi(request, env, url) {
-  if (!env.ADMIN_PASSWORD || env.ADMIN_PASSWORD.length < 8 || !env.CONTENT_TOKEN || !env.GITHUB_REPO) {
+  if (!env.ADMIN_PASSWORD || env.ADMIN_PASSWORD.length < MIN_PASSWORD || !env.CONTENT_TOKEN || !env.GITHUB_REPO) {
     throw new HttpError(503, "The admin isn't set up yet (missing password or GitHub token).");
   }
   const route = `${request.method} ${url.pathname}`;
@@ -55,11 +63,15 @@ async function handleApi(request, env, url) {
     throw new HttpError(403, "Forbidden");
   }
 
+  if (route === "GET /api/config") return json({ resetAvailable: resetAvailable(env) });
   if (route === "POST /api/login") return login(request, env);
   if (route === "POST /api/logout") return json({ ok: true }, 200, { "Set-Cookie": cookie("", 0) });
+  if (route === "POST /api/reset-request") return resetRequest(request, env, url);
+  if (route === "POST /api/reset") return resetPassword(request, env);
 
   if (!(await hasSession(request, env))) throw new HttpError(401, "Please log in.");
 
+  if (route === "POST /api/password") return changePassword(request, env);
   const gh = github(env);
   if (route === "GET /api/state") return state(env, gh);
   if (route === "POST /api/upload") return upload(request, gh);
@@ -71,25 +83,151 @@ async function handleApi(request, env, url) {
 }
 
 // ---------------------------------------------------------------------------
-// Login sessions: a signed, expiring cookie. Changing ADMIN_PASSWORD logs
-// everyone out, because the signing key is derived from it.
+// Passwords. The password starts as the ADMIN_PASSWORD secret. Changing it in
+// the admin (or by email reset) stores a salted hash in KV, which then wins.
 // ---------------------------------------------------------------------------
 
-async function login(request, env) {
-  if (env.LOGIN_LIMITER) {
-    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    const { success } = await env.LOGIN_LIMITER.limit({ key: ip });
-    if (!success) throw new HttpError(429, "Too many attempts. Wait a minute and try again.");
+async function storedPassword(env) {
+  if (!env.AUTH) return null;
+  const raw = await env.AUTH.get("password");
+  return raw ? JSON.parse(raw) : null;
+}
+
+async function pbkdf2(password, salt, iterations) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256);
+  return base64url(new Uint8Array(bits));
+}
+
+async function checkPassword(given, env) {
+  const stored = await storedPassword(env);
+  if (!stored) return safeEqual(given, env.ADMIN_PASSWORD);
+  const hash = await pbkdf2(given, fromBase64url(stored.salt), stored.iterations);
+  return safeEqual(hash, stored.hash);
+}
+
+async function setPassword(password, env) {
+  if (!env.AUTH) throw new HttpError(503, "Changing the password isn't set up (missing AUTH storage).");
+  if (typeof password !== "string" || password.length < MIN_PASSWORD) {
+    throw new HttpError(400, `The new password needs at least ${MIN_PASSWORD} characters.`);
   }
+  if (password.length > 200) throw new HttpError(400, "That password is too long.");
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const record = {
+    salt: base64url(salt),
+    hash: await pbkdf2(password, salt, PBKDF2_ITERATIONS),
+    iterations: PBKDF2_ITERATIONS,
+    changed: new Date().toISOString(),
+  };
+  await env.AUTH.put("password", JSON.stringify(record));
+}
+
+async function limit(request, env, prefix) {
+  if (!env.LOGIN_LIMITER) return;
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const { success } = await env.LOGIN_LIMITER.limit({ key: `${prefix}:${ip}` });
+  if (!success) throw new HttpError(429, "Too many attempts. Wait a minute and try again.");
+}
+
+async function login(request, env) {
+  await limit(request, env, "login");
   const body = await request.json().catch(() => ({}));
   const given = typeof body.password === "string" ? body.password : "";
-  if (!(await safeEqual(given, env.ADMIN_PASSWORD))) {
+  if (!(await checkPassword(given, env))) {
     await new Promise((r) => setTimeout(r, 600));
     throw new HttpError(401, "That password isn't right.");
   }
+  return withSession(env, { ok: true });
+}
+
+async function changePassword(request, env) {
+  await limit(request, env, "login");
+  const body = await request.json().catch(() => ({}));
+  if (!(await checkPassword(typeof body.current === "string" ? body.current : "", env))) {
+    throw new HttpError(400, "Your current password isn't right.");
+  }
+  await setPassword(body.password, env);
+  // Other devices are logged out (the session key changed); keep this one in.
+  return withSession(env, { ok: true });
+}
+
+// ---------------------------------------------------------------------------
+// "Forgot password?": emails a single-use link, valid for 30 minutes, to the
+// addresses in RESET_EMAILS. The address is never taken from the request, so
+// the form can't be used to send email to anyone else.
+// ---------------------------------------------------------------------------
+
+function resetEmails(env) {
+  return String(env.RESET_EMAILS || "").split(",").map((s) => s.trim()).filter((s) => /^[^\s@<>]+@[^\s@<>]+$/.test(s));
+}
+
+function resetAvailable(env) {
+  return Boolean(env.AUTH && env.EMAIL && env.RESET_FROM && resetEmails(env).length);
+}
+
+async function resetRequest(request, env, url) {
+  if (!resetAvailable(env)) throw new HttpError(503, "Password reset by email isn't set up yet.");
+  await limit(request, env, "reset");
+  const reply = { ok: true, message: "A reset link is on its way. Check your email (and the spam folder). The link works for 30 minutes." };
+  // At most one email every couple of minutes, whoever asks.
+  if (await env.AUTH.get("reset-cooldown")) return json(reply);
+  await env.AUTH.put("reset-cooldown", "1", { expirationTtl: 120 });
+
+  const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  await env.AUTH.put(`reset:${await sha256(token)}`, "1", { expirationTtl: RESET_MINUTES * 60 });
+  const link = `${(env.ADMIN_URL || url.origin).replace(/\/$/, "")}/#reset=${token}`;
+  const text = [
+    "Someone (hopefully you) asked to reset the password for the website admin.",
+    "",
+    "Choose a new password here:",
+    link,
+    "",
+    `This link works once, for the next ${RESET_MINUTES} minutes.`,
+    "If you didn't ask for this, you can ignore this email. Nothing has changed.",
+  ].join("\r\n");
+  const { EmailMessage } = await import("cloudflare:email");
+  const domain = env.RESET_FROM.split("@")[1];
+  for (const to of resetEmails(env)) {
+    const raw = [
+      `From: Website admin <${env.RESET_FROM}>`,
+      `To: <${to}>`,
+      "Subject: Reset your website password",
+      `Date: ${new Date().toUTCString()}`,
+      `Message-ID: <${crypto.randomUUID()}@${domain}>`,
+      "MIME-Version: 1.0",
+      "Content-Type: text/plain; charset=utf-8",
+      "Content-Transfer-Encoding: 8bit",
+      "",
+      text,
+    ].join("\r\n");
+    await env.EMAIL.send(new EmailMessage(env.RESET_FROM, to, raw));
+  }
+  return json(reply);
+}
+
+async function resetPassword(request, env) {
+  if (!env.AUTH) throw new HttpError(503, "Password reset isn't set up.");
+  await limit(request, env, "reset");
+  const body = await request.json().catch(() => ({}));
+  const token = typeof body.token === "string" ? body.token : "";
+  const key = `reset:${await sha256(token)}`;
+  if (!token || !(await env.AUTH.get(key))) {
+    throw new HttpError(400, "This reset link has expired or was already used. Ask for a new one from the login page.");
+  }
+  await setPassword(body.password, env);
+  await env.AUTH.delete(key);
+  return withSession(env, { ok: true });
+}
+
+// ---------------------------------------------------------------------------
+// Login sessions: a signed, expiring cookie. The signing key is derived from
+// the current password, so changing the password logs everyone else out.
+// ---------------------------------------------------------------------------
+
+async function withSession(env, data) {
   const expires = Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400;
   const token = `${expires}.${await sign(String(expires), env)}`;
-  return json({ ok: true }, 200, { "Set-Cookie": cookie(token, SESSION_DAYS * 86400) });
+  return json(data, 200, { "Set-Cookie": cookie(token, SESSION_DAYS * 86400) });
 }
 
 function cookie(value, maxAge) {
@@ -106,13 +244,19 @@ async function hasSession(request, env) {
 }
 
 async function hmacKey(env) {
-  const seed = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("session-v1:" + env.ADMIN_PASSWORD));
+  const stored = await storedPassword(env);
+  const secret = stored ? "kv:" + stored.hash : env.ADMIN_PASSWORD;
+  const seed = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("session-v1:" + secret));
   return crypto.subtle.importKey("raw", seed, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
 }
 
 async function sign(text, env) {
   const mac = await crypto.subtle.sign("HMAC", await hmacKey(env), new TextEncoder().encode(text));
   return base64url(new Uint8Array(mac));
+}
+
+async function sha256(text) {
+  return base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
 }
 
 // Compare two strings in constant time by comparing their HMACs.
@@ -308,4 +452,9 @@ function base64(bytes) {
 
 function base64url(bytes) {
   return base64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64url(text) {
+  const bin = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }

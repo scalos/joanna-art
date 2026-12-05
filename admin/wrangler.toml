@@ -18,5 +18,26 @@ name = "LOGIN_LIMITER"
 namespace_id = "1001"
 simple = { limit = 5, period = 60 }
 
+# Stores a changed password and password-reset links. The deploy workflow
+# creates this storage on first deploy and fills in the id.
+[[kv_namespaces]]
+binding = "AUTH"
+id = "AUTH_KV_ID"
+
+# --- Password reset by email (switch on once the domain is on Cloudflare) ---
+# 1. Cloudflare dashboard -> your domain -> Email -> Email Routing: enable it,
+#    and add both addresses below under "Destination addresses" (each person
+#    clicks a confirmation email).
+# 2. Uncomment these lines, put in the real addresses, and push.
+#
+# [[send_email]]
+# name = "EMAIL"
+# allowed_destination_addresses = ["joanna@example.com", "you@example.com"]
+#
+# Then add to [vars] above:
+#   RESET_EMAILS = "joanna@example.com, you@example.com"
+#   RESET_FROM = "admin@yourdomain.com"
+#   ADMIN_URL = "https://admin.yourdomain.com"
+
 # Secrets (set by the deploy workflow from GitHub secrets, never stored here):
 #   ADMIN_PASSWORD, CONTENT_TOKEN
