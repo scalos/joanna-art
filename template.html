@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>$name &mdash; $tagline</title>
+<title>$title</title>
 <meta name="description" content="$description">
-<meta property="og:title" content="$name">
+<meta property="og:title" content="$og_title">
 <meta property="og:description" content="$description">
 <meta property="og:type" content="website">
 $og_image
@@ -20,29 +20,16 @@ $theme_css
 </head>
 <body>
 <header class="masthead">
-  <h1>$name</h1>
+  <h1><a href="./">$name</a></h1>
   <p class="tagline">$tagline</p>
-  <nav class="links">$about_link</nav>
+  <nav class="links" aria-label="Pages">$nav</nav>
 </header>
 
 <main>
-  $filters
-  <div class="gallery" id="gallery">
-$gallery
-  </div>
-  $about
+$main
 </main>
 
 <footer>&copy; $year $name. All images are the artist&rsquo;s own and may not be reproduced without permission.</footer>
-
-<dialog class="lightbox" id="lightbox" aria-label="Print viewer">
-  <button class="close" aria-label="Close">&times;</button>
-  <button class="prev" aria-label="Previous print">&lsaquo;</button>
-  <figure><img alt=""><figcaption><span class="t"></span><span class="d"></span></figcaption></figure>
-  <button class="next" aria-label="Next print">&rsaquo;</button>
-</dialog>
-
-<script>window.PRINTS = $data;</script>
-<script src="gallery.js" defer></script>
+$after
 </body>
 </html>
