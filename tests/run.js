@@ -25,7 +25,7 @@ const SITE = path.join(OUT, "site");
 const SHOTS = path.join(OUT, "screenshots");
 const ADMIN = "http://127.0.0.1:8787";
 const EMAIL_DIR = path.join(ROOT, "admin", ".wrangler", "tmp", "email");
-const SUITES = ["publishing", "conflict", "theme", "about", "passwords"]; // passwords last: it changes the password
+const SUITES = ["publishing", "conflict", "theme", "about", "replace", "passwords"]; // passwords last: it changes the password
 
 const children = [];
 

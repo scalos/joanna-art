@@ -104,6 +104,10 @@
   .badge.new { background: #2f7a4b; }
   .badge.busy { background: #a86b00; }
   .badge.bad { background: #b2412e; }
+  .pic-actions { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+  .pic-btn { border: 0; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: .78rem; cursor: pointer;
+    background: rgba(20, 19, 18, .72); color: #fff; }
+  .pic-btn:hover, .pic-btn:focus-visible { background: rgba(20, 19, 18, .92); }
   .card .fields { padding: 12px; display: grid; gap: 8px; }
   .card .fields input, .card .fields select { padding: 6px 8px; font-size: .92rem; }
   .card .tools { display: flex; align-items: center; border-top: 1px solid var(--line); padding: 4px 6px; }
@@ -237,6 +241,7 @@
     <section class="panel" id="tab-prints">
       <label class="drop" id="drop">
         <input type="file" id="file-input" accept="image/*" multiple hidden>
+        <input type="file" id="replace-input" accept="image/*" hidden>
         <strong>Add prints</strong>
         <span>Drag photos here, or tap to choose them</span>
       </label>
@@ -581,13 +586,20 @@ function renderPrints() {
     const isNew = !(p.file in base.files);
     let badge = null;
     if (busy[p.file] === "uploading") badge = el("span", { class: "badge busy", textContent: "Uploading…" });
-    else if (busy[p.file] === "failed") badge = el("span", { class: "badge bad", textContent: "Upload failed. Remove and try again." });
+    else if (busy[p.file] === "failed") badge = el("span", { class: "badge bad", textContent: "Upload failed. Try again." });
     else if (p.hidden) badge = el("span", { class: "badge", textContent: "Hidden from website" });
+    else if (isNew && publishedFile(p)) badge = el("span", { class: "badge new", textContent: "New photo" });
     else if (isNew) badge = el("span", { class: "badge new", textContent: "New" });
 
     const src = thumbFor(p);
+    const old = publishedFile(p);
     const pic = el("div", { class: "pic", draggable: true },
-      src ? el("img", { src, alt: p.title || "Print", loading: "lazy" }) : null, badge);
+      src ? el("img", { src, alt: p.title || "Print", loading: "lazy" }) : null, badge,
+      el("div", { class: "pic-actions" },
+        old && old !== p.file ? el("button", { class: "pic-btn", textContent: "Undo", title: "Go back to the photo that's on the website",
+          onclick: () => undoReplace(p) }) : null,
+        el("button", { class: "pic-btn", textContent: "Replace photo", title: "Swap in a different photo of this print (keeps the title, details and place)",
+          onclick: () => { replaceTarget = p; $("#replace-input").click(); } })));
 
     const sectionSelect = el("select", { "aria-label": "Section", onchange: (e) => { p.section = e.target.value; changed(); } },
       el("option", { value: "", textContent: "No section" }),
@@ -634,6 +646,52 @@ function removePrint(i) {
   delete uploads[p.file]; delete busy[p.file];
   changed(); renderPrints();
 }
+
+// Replacing a print's photo: upload the new one under a new file name, so the
+// published one stays put until she publishes (and can be brought back with Undo).
+let replaceTarget = null;
+function publishedFile(p) {
+  const was = base.site.prints.find((x) => x.id === p.id);
+  return was && was.file in base.files ? was.file : "";
+}
+
+function dropUpload(file) {
+  // Forget a replacement photo that will no longer be used (it's never published).
+  if (!file || file in base.files) return;
+  delete uploads[file]; delete busy[file];
+  if (local[file]) { URL.revokeObjectURL(local[file]); delete local[file]; }
+}
+
+async function replacePhoto(p, picked) {
+  const { blob, ext } = await shrink(picked);
+  const previous = p.file;
+  p.file = `${newId(p.title)}.${ext}`;
+  dropUpload(previous);
+  const file = p.file;
+  local[file] = URL.createObjectURL(blob);
+  busy[file] = "uploading";
+  changed(); renderPrints();
+  api("upload", { method: "POST", body: blob, headers: { "Content-Type": "application/octet-stream" } })
+    .then((res) => { uploads[file] = res.sha; delete busy[file]; })
+    .catch((err) => { busy[file] = "failed"; setStatus(err.message, "bad"); })
+    .finally(() => { changed(); renderPrints(); });
+}
+
+function undoReplace(p) {
+  const old = publishedFile(p);
+  if (!old) return;
+  dropUpload(p.file);
+  p.file = old;
+  changed(); renderPrints();
+}
+
+$("#replace-input").addEventListener("change", (e) => {
+  const picked = e.target.files[0];
+  e.target.value = "";
+  const p = replaceTarget;
+  replaceTarget = null;
+  if (picked && p && site.prints.includes(p)) replacePhoto(p, picked);
+});
 
 // Adding photos: shrink in the browser, then store on GitHub straight away.
 function titleFromFilename(name) {
@@ -889,7 +947,7 @@ function renderStatus() {
   $("#publish").disabled = !isDirty || uploading || failed;
   $("#discard").hidden = !isDirty;
   if (uploading) setStatus("Uploading pictures…", "pending");
-  else if (failed) setStatus("A picture didn't upload. Delete it and add it again.", "bad");
+  else if (failed) setStatus("A picture didn't upload. Replace it again, or delete it.", "bad");
   else if (isDirty) setStatus("You have changes that aren't on the website yet.", "pending");
   else if (deployState === "building") setStatus("Publishing… your website updates in about a minute.", "pending");
   else if (deployState === "failed") setStatus("The website couldn't be updated. Ask for help (the changes are saved).", "bad");
