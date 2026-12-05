@@ -46,7 +46,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Start staging from the live content
+      - name: Start staging from the live site
         run: |
           .github/scripts/reset-staging.sh "$(git rev-parse HEAD)" "$PR"
           git fetch --quiet origin main
