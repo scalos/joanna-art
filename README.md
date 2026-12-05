@@ -78,6 +78,9 @@ admin. Bookmark it on Joanna's phone and computer.
 
 ## Day-to-day
 
+- **Swap in a better photo of a print:** **Replace photo** on the print's picture.
+  The title, details, section and place stay the same. **Undo** brings back the photo
+  that's on the website, until she publishes; publishing removes the old photo.
 - **Change the admin password:** use **Change password** at the top of the admin.
   Other devices are logged out and need the new password. Once it's been changed
   there, the `ADMIN_PASSWORD` secret is no longer used.
