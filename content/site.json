@@ -8,7 +8,11 @@
     "text": "#1d1b19",
     "accent": "#b2412e",
     "font": "serif",
-    "about": "These are placeholder prints. Use the admin page to add your own work and replace this text.\n\nWrite a few sentences about your practice, your process, or where you're based."
+    "about": "These are placeholder prints. Use the admin page to add your own work and replace this text.\n\nWrite a few sentences about your practice, your process, or where you're based.",
+    "theme": "auto",
+    "dark_background": "#161514",
+    "dark_text": "#ebe5da",
+    "dark_accent": "#e07a5f"
   },
   "sections": [
     "Linocuts",
