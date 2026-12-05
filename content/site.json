@@ -12,7 +12,8 @@
     "theme": "auto",
     "dark_background": "#161514",
     "dark_text": "#ebe5da",
-    "dark_accent": "#e07a5f"
+    "dark_accent": "#e07a5f",
+    "about_photo": ""
   },
   "sections": [
     "Linocuts",
@@ -39,7 +40,7 @@
     },
     {
       "id": "low-sun",
-      "file": "low-sun.jpg",
+      "file": "low-sun-mxaobejv96yb.jpg",
       "title": "Low Sun",
       "details": "reduction linocut, 30 x 40 cm",
       "section": "Linocuts",
